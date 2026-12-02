@@ -152,7 +152,7 @@ export default {
             // WebSocket 初始化在 router/index.js 的导航守卫中处理
             // 不要在这里重复初始化，否则会导致连接问题
           }).catch(error => {
-            msg.alert('账号密码错误，请重新登录','error');
+            msg.alert(error && error.isEndMismatch ? error.message : '账号密码错误，请重新登录','error');
             this.loading = false
             // this.getCode()
           })

@@ -164,7 +164,7 @@
               this.loading = false
               this.$router.push({ path: this.redirect || '/' })
             }).catch(error => {
-              msg.alert('账号密码错误，请重新登录','error');
+              msg.alert(error && error.isEndMismatch ? error.message : '账号密码错误，请重新登录','error');
               this.loading = false
               // this.getCode()
             })

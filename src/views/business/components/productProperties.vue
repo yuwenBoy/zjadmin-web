@@ -99,7 +99,8 @@ import { hasDuplicateProperty } from '@/utils'
      */
     async getStorePropertiesList(){
         try {
-          const data = await fetchProperties();
+          // 平台端没有默认门店，靠路由参数定位门店；商家端由 axios 拦截器覆盖
+          const data = await fetchProperties({ storeId: this.$route.query.storeId });
           this.storePropertiesList = data.result || [];
         } catch (error) {
           this.storePropertiesList = [];

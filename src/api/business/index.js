@@ -34,10 +34,11 @@ export function fetchMainProductCategories() {
   });
 }
 
-export function fetchProductGroup() {
+export function fetchProductGroup(params) {
   return request({
     url: "/product_group/fetchProductGroup",
-    method: "get"
+    method: "get",
+    params
   });
 }
 

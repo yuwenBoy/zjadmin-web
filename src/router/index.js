@@ -9,11 +9,20 @@ import { filterAsyncRouter } from '@/store/modules/permission'
 import Config from '@/settings'
 NProgress.configure({ showSpinner: false })
 const whiteList = ['/login','/adminLogin','/businessLogin','/merchantApplication']
+// 构建期注入的端标识：merchant=商家端，platform=平台端，未设置（本地开发）不限制
+const APP_END = process.env.VUE_APP_APP_END
+const HOME_LOGIN = APP_END === 'merchant' ? '/businessLogin' : APP_END === 'platform' ? '/adminLogin' : '/login'
+// 非本端的登录入口，直接归位
+const foreignLoginPaths = APP_END === 'merchant' ? ['/login', '/adminLogin'] : APP_END === 'platform' ? ['/login', '/businessLogin'] : []
 router.beforeEach((to, from, next) => {
   if (to.meta.title) {
     document.title = to.meta.title + '-' + Config.title
   }
   NProgress.start()
+  if (foreignLoginPaths.indexOf(to.path) !== -1) {
+    NProgress.done()
+    return next(getToken() ? '/' : HOME_LOGIN)
+  }
   if (getToken()) {
     
     // 已登录且要跳转的页面是登录页
@@ -46,7 +55,7 @@ router.beforeEach((to, from, next) => {
     if (whiteList.indexOf(to.path) !== -1) { // 在免登录白名单，直接进入
       next()
     } else {
-      next(`/login?redirect=${to.fullPath}`) // 否则全部重定向到登录页
+      next(`${HOME_LOGIN}?redirect=${to.fullPath}`) // 未登录统一去本端登录页
       NProgress.done()
     }
   }

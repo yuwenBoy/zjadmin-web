@@ -65,7 +65,7 @@
                       <div class="product-active">
                         <div class="flex">
                             <div class="product-active-item" v-for="(item,index) in searchStatusList" :key="index" :class="['product-active-item', { checked:isActiveIndex == item.isActive }]"  @click="itemInActiveClick(item,index)">
-                                {{ item.name }} <span style="color:#999;font-size:12px;">{{ item.count }}</span>
+                                {{ item.name }} <span class="count-num">{{ item.count }}</span>
                             </div>
                         </div>
                       </div>  
@@ -78,9 +78,42 @@
                             suffix-icon="el-icon-search"
                             placeholder="搜商品/份量/属性/加料/主料"
                             class="filter-item"
+                            @keyup.enter.native="searchProducts"
+                            @clear="searchProducts"
                           />
                         </el-form-item>
                       </el-form>
+                      <div class="platform-filter" v-if="isPlatform">
+                        <el-select
+                          v-model="filter.businessId"
+                          size="small"
+                          clearable
+                          filterable
+                          remote
+                          reserve-keyword
+                          :remote-method="searchBusinessList"
+                          :loading="businessLoading"
+                          placeholder="搜商家"
+                          style="width:220px;margin-right:12px;"
+                          @change="onBusinessChange"
+                          @clear="onBusinessChange"
+                        >
+                          <el-option v-for="item in businessList" :key="item.id" :label="item.title" :value="item.id" />
+                        </el-select>
+                        <el-select
+                          v-model="filter.storeId"
+                          size="small"
+                          clearable
+                          placeholder="选择门店"
+                          :disabled="!filter.businessId"
+                          :loading="storeLoading"
+                          style="width:220px;margin-right:12px;"
+                          @change="onStoreChange"
+                        >
+                          <el-option v-for="item in storeList" :key="item.id" :label="item.storeName" :value="item.id" />
+                        </el-select>
+                        <span class="platform-filter-tip" v-if="!canOperate">选定门店后可按商家端方式管理商品</span>
+                      </div>
                     </el-col>
                   </el-row>
                 </el-col>
@@ -97,21 +130,23 @@
               </el-row>
               <el-row :gutter="24">
                 <el-col :span="24" class="product-options">
-                        <div class="group-list">
-                                <div class="add-product" v-show="isActiveIndex==-1">
+                        <div class="group-list" v-if="canOperate">
+                                <div class="add-product" v-show="isActiveIndex==-1 && canOperate">
                                     <el-link :underline="false" type="primary" icon="el-icon-plus"  @click="crud.toAdd">新建分组</el-link>
                                 </div>
-                                <div :class="['group-item', { checked: groupSelectedIndex === index }]"  v-for="(item,index) in crud.data" :key="item.id" @click="groupItemClick(index,item)">{{item.name}}({{item.product_count}})
-                                        <el-badge :value="selectProductList.length" class="item" v-show="groupSelectedIndex === index && selectProductList.length>0" style="position:absolute;right:10px;top:25px;"></el-badge>
+                                <div :class="['group-item', { checked: groupSelectedIndex === index }]"  v-for="(item,index) in crud.data" :key="item.id" @click="groupItemClick(index,item)">
+                                        <span class="group-name">{{item.name}}</span>
+                                        <span class="group-count">{{item.product_count}}</span>
+                                        <el-badge :value="selectProductList.length" class="item" v-show="groupSelectedIndex === index && selectProductList.length>0"></el-badge>
                                         <i class="el-icon-edit" style="display:none;" @click.stop="crud.toEdit(item)"></i>
                                 </div>   
                         </div>
                         <div class="table">
                             <div class="batchAll" v-if="isActiveIndex==-1">
-                                <div class="batchAll-top">
+                                <div class="batchAll-top" v-if="canOperate">
                                     <div class="batchItem">
                                         <span class="batch-item-home">批量:</span>
-                                        <span v-show="selectProductList.length>0">已选<span style="color:#409EFF">{{selectProductList.length}}</span>个 <el-link :underline="false" style="padding-left:15px;color:#1a71ff" @click="crud.selectAllChange([])">取消选择</el-link> </span>
+                                        <span class="batch-selected" v-show="selectProductList.length>0">已选 <b>{{selectProductList.length}}</b> 个 <el-link :underline="false" style="margin-left:8px;color:#1a71ff;font-size:13px;" @click="crud.selectAllChange([])">取消选择</el-link></span>
                                         <span class="batch-item-list inActived" @click="updateIsActive(selectProductList,1)">上架</span>
                                         <span class="batch-item-list downActived" @click="updateIsActive(selectProductList,2)">下架</span>
                                         <span class="batch-item-list delActived">删除</span>
@@ -132,8 +167,8 @@
                                     </div>
                                 </div>
                                 <div class="batchAll-bottom">
-                                    <div class="create-product">
-                                        <el-dropdown class="custom-dropdown" split-button type="primary" @command="createProductCommand">
+                                    <div class="create-product" v-if="canOperate">
+                                        <el-dropdown class="custom-dropdown" split-button type="primary" size="small" @command="createProductCommand">
                                             <span class="el-dropdown-link" style="vertical-align:bottom">快速录菜</span>
                                             <el-dropdown-menu slot="dropdown">
                                                 <el-dropdown-item command="1">
@@ -159,51 +194,87 @@
                                     </div>
                                 </div>
                             </div>
-                            <!-- 表格展示方式 -->
-                            <el-table ref="table" v-if="viewMode === 'table' && productList.length>0" :data="productList" highlight-current-row @selection-change="changeTable">
+                            <!-- 表格展示方式：可操作模式与商家端完全一致（无表头，同淘宝闪购） -->
+                            <el-table key="operate-table" ref="table" v-if="viewMode === 'table' && productList.length>0 && canOperate" :data="productList" highlight-current-row :show-header="false" @selection-change="changeTable">
                                 <el-table-column v-if="isActiveIndex==-1" type="selection" align="center" width="45" />
-                                <el-table-column v-if="groupItem" :label="isActiveIndex==-1 && groupItem.name ? `${groupItem.name} (${groupItem.product_count})`:''">
+                                <el-table-column>
                                     <template slot-scope="scope">
-                                        <div style="display:flex;align-items:center;justify-content:start !important;">
-                                                <div style="position:relative;">
-                                                    <el-image fit="cover" referrerpolicy="no-referrer" style="width: 72px;height: 72px;border-radius: 10px;line-height: 72px;flex-wrap:nowrap;" :src="scope.row.imageUrl.split(',').length>0?scope.row.imageUrl.split(',')[0]:scope.row.imageUrl.split(',')" :preview-src-list="[scope.row.imageUrl.split(',')]">
+                                        <div class="product-cell">
+                                                <div class="product-thumb">
+                                                    <el-image class="product-img" fit="cover" referrerpolicy="no-referrer" :src="firstImage(scope.row)" :preview-src-list="imageList(scope.row)">
+                                                        <div slot="placeholder" class="thumb-empty"><i class="el-icon-picture-outline"></i><span>添加图片</span></div>
+                                                        <div slot="error" class="thumb-empty"><i class="el-icon-picture-outline"></i><span>添加图片</span></div>
                                                     </el-image>
-                                                    <span v-show="scope.row.isActive==2" style="background-color: rgba(0, 0, 0, 0.5);bottom: 0px;color: rgb(255, 255, 255);font-size: 12px;height: 20px;left: 0px; position: absolute;text-align: center;width: 100%;">已下架</span>
+                                                    <span v-show="scope.row.isActive==2" class="off-shelf-tag">已下架</span>
                                                 </div>
-                                                <div style="padding-left:20px;display:flex;flex-direction:column;">
-                                                    <span style="color:#333;font-size:14px">{{ scope.row.productName }}</span>
-                                                    <span style="color: #999;font-size:12px">月售：0</span>
+                                                <div class="product-meta">
+                                                    <span class="product-title">{{ scope.row.productName }}</span>
+                                                    <span class="product-sub">月售：0</span>
                                                 </div>  
                                         </div>
                                     </template>
                                 </el-table-column>
-                                <el-table-column width="200">
+                                <el-table-column label="价格" width="180">
                                     <template slot-scope="scope">
-                                        <div style="color:#333;font-size:14px;">¥{{scope.row.specs.length>1 && scope.row.specs.some(t=>t.price!=t.price)? (Math.min(...scope.row.specs.map(t=>parseFloat(t.price))) +'~'+Math.max(...scope.row.specs.map(t=>parseFloat(t.price)))):scope.row.specs[0].price}}</div>
-                                        <div style="color:#999;font-size:12px;" v-if="scope.row.specs.length==1">
-                                            打包费¥{{ scope.row.specs[0].packingPrice }}
-                                        </div>
-                                        <div style="color:#999;font-size:12px;" v-else-if="scope.row.specs.length>1 && (Math.min(...scope.row.specs.map(t=>t.packingPrice && parseFloat(t.packingPrice)))==0 && Math.max(...scope.row.specs.map(t=>parseFloat(t.packingPrice)))) ==0">
-                                            打包费¥0
-                                        </div>
-                                        <div style="color:#999;font-size:12px;" v-else>
-                                            打包费¥{{ Math.min(...scope.row.specs.map(t=>t.packingPrice && parseFloat(t.packingPrice))) +'~'+Math.max(...scope.row.specs.map(t=>parseFloat(t.packingPrice))) }}
-                                        </div>
+                                        <div style="color:#333;font-size:14px;">¥{{ priceText(scope.row.specs) }}</div>
+                                        <div style="color:#999;font-size:12px;">打包费¥{{ packingText(scope.row.specs) }}</div>
                                     </template>
                                 </el-table-column>
-                                <el-table-column width="150">
+                                <el-table-column label="库存" width="120">
                                     <template slot-scope="scope">
-                                        <div style="color:#333;font-size:14px;">库存{{Math.max(...scope.row.specs.map(t=>t.stock))}}</div>
+                                        <div style="color:#333;font-size:14px;">库存{{ stockText(scope.row.specs) }}</div>
                                     </template>
                                 </el-table-column>
                                 <!--   编辑与删除 -->
-                                <el-table-column width="120" align="left">
+                                <el-table-column label="操作" width="150" align="left">
                                     <template slot-scope="scope">
-                                        <el-button style="margin-bottom: 15px;" v-if="scope.row.isActive==1" @click="updateIsActive([...scope.row],2)">下架</el-button>
-                                        <el-button type="primary" plain style="margin-bottom: 15px;" v-if="scope.row.isActive==2" @click="updateIsActive([...scope.row],1)">上架</el-button>
+                                        <el-button size="mini" :type="scope.row.isActive==1 ? 'default' : 'primary'" :plain="scope.row.isActive==2" v-if="scope.row.isActive==1" @click="updateIsActive([...scope.row],2)">下架</el-button>
+                                        <el-button size="mini" type="primary" plain v-if="scope.row.isActive==2" @click="updateIsActive([...scope.row],1)">上架</el-button>
                                         <br />
-                                        <el-link :underline="false" @click="editProduct(scope.row)">编辑</el-link>
-                                        <el-link :underline="false"  @click="remove(scope.row)">删除</el-link>
+                                        <el-link :underline="false" type="primary" class="row-action" @click="editProduct(scope.row)">编辑</el-link>
+                                        <el-link :underline="false" type="danger" class="row-action" @click="remove(scope.row)">删除</el-link>
+                                    </template>
+                                </el-table-column>
+                            </el-table>
+                            <!-- 表格展示方式：跨门店只读总览 -->
+                            <el-table key="overview-table" v-else-if="viewMode === 'table' && productList.length>0" :data="productList" highlight-current-row>
+                                <el-table-column label="商家/门店" width="200">
+                                    <template slot-scope="scope">
+                                        <div style="color:#333;font-size:14px;">{{ scope.row.businessName || '—' }}</div>
+                                        <div style="color:#999;font-size:12px;">{{ scope.row.storeName || '—' }}</div>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column label="分组" width="140">
+                                    <template slot-scope="scope">
+                                        <div style="color:#333;font-size:14px;">{{ scope.row.groupNames || '未分组' }}</div>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column label="商品">
+                                    <template slot-scope="scope">
+                                        <div class="product-cell">
+                                                <div class="product-thumb">
+                                                    <el-image class="product-img" fit="cover" referrerpolicy="no-referrer" :src="firstImage(scope.row)" :preview-src-list="imageList(scope.row)">
+                                                        <div slot="placeholder" class="thumb-empty"><i class="el-icon-picture-outline"></i><span>添加图片</span></div>
+                                                        <div slot="error" class="thumb-empty"><i class="el-icon-picture-outline"></i><span>添加图片</span></div>
+                                                    </el-image>
+                                                    <span v-show="scope.row.isActive==2" class="off-shelf-tag">已下架</span>
+                                                </div>
+                                                <div class="product-meta">
+                                                    <span class="product-title">{{ scope.row.productName }}</span>
+                                                    <span class="product-sub">月售：0</span>
+                                                </div>  
+                                        </div>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column label="价格" width="180">
+                                    <template slot-scope="scope">
+                                        <div style="color:#333;font-size:14px;">¥{{ priceText(scope.row.specs) }}</div>
+                                        <div style="color:#999;font-size:12px;">打包费¥{{ packingText(scope.row.specs) }}</div>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column label="库存" width="120">
+                                    <template slot-scope="scope">
+                                        <div style="color:#333;font-size:14px;">库存{{ stockText(scope.row.specs) }}</div>
                                     </template>
                                 </el-table-column>
                             </el-table>
@@ -212,13 +283,13 @@
                             <div class="product-card-container" v-if="viewMode === 'card' && productList.length>0">
                                 <div class="product-card" v-for="(product, index) in productList" :key="product.id">
                                     <div class="product-card-header">
-                                        <div class="product-checkbox" v-if="isActiveIndex==-1">
+                                        <div class="product-checkbox" v-if="isActiveIndex==-1 && canOperate">
                                             <el-checkbox v-model="product.checked" @change="handleProductCheck(product)"></el-checkbox>
                                         </div>
                                         <div class="product-status" v-if="product.isActive==2">
                                             已下架
                                         </div>
-                                        <div class="product-status sold-out" v-else-if="Math.max(...product.specs.map(t=>t.stock))<=0">
+                                        <div class="product-status sold-out" v-else-if="stockText(product.specs)<=0">
                                             已售罄
                                         </div>
                                     </div>
@@ -226,31 +297,29 @@
                                         <el-image 
                                             fit="cover" 
                                             referrerpolicy="no-referrer" 
-                                            :src="product.imageUrl.split(',').length>0?product.imageUrl.split(',')[0]:product.imageUrl.split(',')" 
-                                            :preview-src-list="[product.imageUrl.split(',')]"
+                                            :src="firstImage(product)" 
+                                            :preview-src-list="imageList(product)"
                                         >
+                                            <div slot="placeholder" class="thumb-empty"><i class="el-icon-picture-outline"></i><span>添加图片</span></div>
+                                            <div slot="error" class="thumb-empty"><i class="el-icon-picture-outline"></i><span>添加图片</span></div>
                                         </el-image>
                                     </div>
                                     <div class="product-info">
                                         <div class="product-name">{{ product.productName }}</div>
-                                        <div class="product-sales">月售：0</div>
+                                        <div class="product-sales" v-if="showScopeColumns">{{ product.businessName || '—' }} / {{ product.storeName || '—' }}</div>
+                                        <div class="product-sales" v-if="showGroupColumn">分组：{{ product.groupNames || '未分组' }}</div>
+                                        <div class="product-sales" v-if="canOperate">月售：0</div>
                                         <div class="product-price">
-                                            ¥{{product.specs.length>1 && product.specs.some(t=>t.price!=t.price)? (Math.min(...product.specs.map(t=>parseFloat(t.price))) +'~'+Math.max(...product.specs.map(t=>parseFloat(t.price)))):product.specs[0].price}}
+                                            ¥{{ priceText(product.specs) }}
                                         </div>
-                                        <div class="product-packing" v-if="product.specs.length==1">
-                                            打包费¥{{ product.specs[0].packingPrice }}
-                                        </div>
-                                        <div class="product-packing" v-else-if="product.specs.length>1 && (Math.min(...product.specs.map(t=>t.packingPrice && parseFloat(t.packingPrice)))==0 && Math.max(...product.specs.map(t=>parseFloat(t.packingPrice)))) ==0">
-                                            打包费¥0
-                                        </div>
-                                        <div class="product-packing" v-else>
-                                            打包费¥{{ Math.min(...product.specs.map(t=>t.packingPrice && parseFloat(t.packingPrice))) +'~'+Math.max(...product.specs.map(t=>parseFloat(t.packingPrice))) }}
+                                        <div class="product-packing">
+                                            打包费¥{{ packingText(product.specs) }}
                                         </div>
                                         <div class="product-stock">
-                                            库存{{Math.max(...product.specs.map(t=>t.stock))}}
+                                            库存{{ stockText(product.specs) }}
                                         </div>
                                     </div>
-                                    <div class="product-actions">
+                                    <div class="product-actions" v-if="canOperate">
                                         <el-button 
                                             size="small" 
                                             :type="product.isActive==1?'default':'primary'" 
@@ -272,8 +341,21 @@
                                 <div class="empty">
                                 </div>
                                 <div class="text">
-                                    <p>改分组下无商品</p>
+                                    <p>{{ canOperate ? '改分组下无商品' : '没有符合条件的商品' }}</p>
                                 </div>
+                            </div>
+                            <div class="product-pagination" v-if="productPage.total > 0">
+                                <el-pagination
+                                    background
+                                    small
+                                    layout="total, sizes, prev, pager, next, jumper"
+                                    :current-page="productPage.page"
+                                    :page-size="productPage.size"
+                                    :page-sizes="[10, 20, 50, 100]"
+                                    :total="productPage.total"
+                                    @size-change="handleSizeChange"
+                                    @current-change="handlePageChange"
+                                />
                             </div>
                     </div>
                    </el-col>
@@ -294,6 +376,7 @@ import MyDialog from '@/components/my-dialog';
 import ProductSpec from '@/views/business/components/productSpec.vue';
 import productProperties from '@/views/business/components/productProperties.vue';
 import  crudCategory  from "@/api/business";
+import { getBusinessList, getStoreList } from "@/api/business/store";
 import addGroupMenu from "../business/addGroupMenu";
 const defaultForm = {
     id: null,
@@ -320,6 +403,12 @@ export default {
       groupItem:{},
       productCountObject:{},
       productList:[],
+      productPage: { page: 1, size: 10, total: 0 }, // 商品分页
+      filter: { businessId: "", storeId: "" }, // 平台端商家/门店筛选
+      businessList: [],
+      storeList: [],
+      businessLoading: false,
+      storeLoading: false,
       selectProductList:[],
       viewMode: 'table', // 展示方式：table（表格）、card（卡片）
       batchEditDialog:false, // 批量改分组
@@ -345,17 +434,133 @@ export default {
         },
     };
   },
+  computed: {
+    isPlatform() {
+      const user = this.$store.getters.user;
+      return !!user && Number(user.userType) === 1;
+    },
+    // 分组是门店维度的数据，平台端必须先锁定门店才能复用商家端的分组栏和操作
+    canOperate() {
+      return !this.isPlatform || !!this.filter.storeId;
+    },
+    // 跨门店总览才需要商家/门店归属列
+    showScopeColumns() {
+      return this.isPlatform && !this.filter.storeId;
+    },
+    // 选定门店后左侧分组栏已说明归属，分组列只在跨门店总览时展示
+    showGroupColumn() {
+      return this.isPlatform && !this.groupItem;
+    },
+  },
   mounted() {
-        setTimeout(()=>{
-            this.productCountList();
-        },300)
+        if (this.isPlatform) {
+            this.searchBusinessList("");
+        }
   },
   methods: {
+      priceText(specs) {
+        const list = specs || [];
+        if (list.length === 0) {
+          return "—";
+        }
+        const prices = list.map((t) => Number(t.price) || 0);
+        if (list.length > 1 && prices.some((p) => p !== prices[0])) {
+          return Math.min(...prices) + "~" + Math.max(...prices);
+        }
+        return prices[0];
+      },
+      packingText(specs) {
+        const list = specs || [];
+        if (list.length === 0) {
+          return "—";
+        }
+        const prices = list.map((t) => Number(t.packingPrice) || 0);
+        if (list.length > 1 && prices.some((p) => p !== prices[0])) {
+          return Math.min(...prices) + "~" + Math.max(...prices);
+        }
+        return prices[0];
+      },
+      stockText(specs) {
+        const list = specs || [];
+        if (list.length === 0) {
+          return 0;
+        }
+        return Math.max(...list.map((t) => Number(t.stock) || 0));
+      },
+      firstImage(row) {
+        return ((row && row.imageUrl) || "").split(",")[0];
+      },
+      imageList(row) {
+        return ((row && row.imageUrl) || "").split(",").filter(Boolean);
+      },
+      // 平台端商家远程搜索
+      async searchBusinessList(keyword) {
+        if (!this.isPlatform) {
+          return;
+        }
+        this.businessLoading = true;
+        try {
+          const res = await getBusinessList({ page: 1, size: 20, title: keyword || "" });
+          this.businessList = (res.result && res.result.content) || [];
+        } finally {
+          this.businessLoading = false;
+        }
+      },
+      async onBusinessChange() {
+        this.filter.storeId = "";
+        this.storeList = [];
+        if (this.filter.businessId) {
+          this.storeLoading = true;
+          try {
+            const res = await getStoreList({ businessId: this.filter.businessId });
+            this.storeList = res.result || [];
+          } finally {
+            this.storeLoading = false;
+          }
+        }
+        this.refreshPlatformProducts();
+      },
+      onStoreChange() {
+        this.refreshPlatformProducts();
+      },
+      refreshPlatformProducts() {
+        this.groupSelectedIndex = 0;
+        this.productPage.page = 1;
+        // 分组是门店维度的数据，平台端要把选中的门店带给分组接口
+        this.crud.query.storeId = this.filter.storeId || "";
+        this.crud.query.groupId = "";
+        // 走一次 crud 查询，分组接口回来后由 afterRefresh 串联商品列表
+        this.crud.toQuery();
+      },
+      searchProducts() {
+        this.productPage.page = 1;
+        this.loadProducts();
+      },
+      handlePageChange(page) {
+        this.productPage.page = page;
+        this.loadProducts();
+      },
+      handleSizeChange(size) {
+        this.productPage.size = size;
+        this.productPage.page = 1;
+        this.loadProducts();
+      },
+      // 两端统一按左侧选中的分组查询；平台端未选门店时分组列表为空，即查全平台商品
+      loadProducts() {
+        this.productListByGroupId(this.groupItem, this.crud.query.isActive);
+      },
       // 表格刷新之后
       [CRUD.HOOK.afterRefresh](crud, form) {
-        this.productGroupList = crud.data;
-        this.groupItem = crud.data[this.groupSelectedIndex];
-        this.productListByGroupId(this.groupItem,this.crud.query.isActive);
+        this.productGroupList = crud.data || [];
+        this.groupItem = this.productGroupList[this.groupSelectedIndex];
+        this.loadProducts();
+        this.productCountList();
+     },
+     // 平台端没有默认门店，分组要挂到当前选中的门店上
+     [CRUD.HOOK.beforeSubmit](crud) {
+       if (this.isPlatform && this.filter.storeId) {
+         crud.form.storeId = this.filter.storeId;
+       }
      },
      // 保存分组之后
      [CRUD.HOOK.afterToAdd](crud, form) {
@@ -364,32 +569,52 @@ export default {
     async productListByGroupId(params,isActive){
         let pager = {
             order: "desc",
-            page: 1,
-            size: 10,
-            sort: "id"
+            page: this.productPage.page,
+            size: this.productPage.size,
+            sort: "id",
+            productName: (this.crud.query.name || "").trim()
         }
         if(params){
             pager.groupId = params.id;
         }
-        let response = await productListPager({isActive, ...pager});
-        if(response.success){
-            this.productList =response.result.content;
+        if(this.isPlatform){
+            pager.businessId = this.filter.businessId || "";
+            pager.storeId = this.filter.storeId || "";
         }
+        let response = await productListPager({isActive, ...pager});
+        const result = (response && response.result) || {};
+        this.productList = result.content || [];
+        this.productPage.total = result.totalElements || 0;
+        // 左侧分组栏出现/消失会改变表格容器宽度，重新布局避免列宽错位
+        this.$nextTick(() => {
+            const table = this.$refs.table;
+            table && table.doLayout && table.doLayout();
+        });
     },
     async productCountList(){
-        let data = await getStatistics();
-        this.productCountObject  = data.result;
+        const query = {};
+        if(this.isPlatform){
+            if(this.filter.businessId){
+                query.businessId = this.filter.businessId;
+            }
+            if(this.filter.storeId){
+                query.storeId = this.filter.storeId;
+            }
+        }
+        let data = await getStatistics(query);
+        const result = (data && data.result) || {};
+        this.productCountObject  = result;
         // 整合数据（添加count属性）
         this.searchStatusList.forEach((item, index) => {
             switch(index) {
                 case 0:
-                this.$set(item, 'count', data.result.productCount);
+                this.$set(item, 'count', result.productCount || 0);
                 break
                 case 1:
-                this.$set(item, 'count', data.result.downActiveCount);
+                this.$set(item, 'count', result.downActiveCount || 0);
                 break
                 case 2:
-                this.$set(item, 'count', data.result.soldOutCount);
+                this.$set(item, 'count', result.soldOutCount || 0);
                 break
             }
         })
@@ -460,8 +685,17 @@ export default {
      */
     createProductCommand(command){
          if(command==1){
-            this.$router.push({name:'productEdit',query:{groupId:this.groupItem.id,mode:'create'}})
+            this.$router.push({name:'productEdit',query:this.withStoreScope({groupId:this.groupItem && this.groupItem.id,mode:'create'})})
          }
+    },
+    /**
+     * 平台端没有默认门店，商品编辑页的门店上下文靠路由参数传递
+     */
+    withStoreScope(query){
+        if(this.isPlatform){
+            return {...query, storeId: this.filter.storeId}
+        }
+        return query
     },
      /**
      * 编辑商品
@@ -469,7 +703,7 @@ export default {
      */
     editProduct(row){
         if(row.id>0){
-            this.$router.push({name:'productEdit',query:{id:row.id, groupId:this.groupItem.id,mode: 'edit' }})
+            this.$router.push({name:'productEdit',query:this.withStoreScope({id:row.id, groupId:this.groupItem && this.groupItem.id,mode: 'edit' })})
         }
     },
     toDelete(datas) {
@@ -623,8 +857,8 @@ export default {
              batchUpdateInfo(JSON.stringify(mergeObj)).then(response => {
                  this.$msg.alert(response.message);
                  this.batchEditDialog = false;
-                 this.crud.query.groupId = this.groupItem.id;  
-                 this.$refs.table.clearSelection();
+                 this.crud.query.groupId = this.groupItem && this.groupItem.id;  
+                 this.$refs.table && this.$refs.table.clearSelection();
                  this.crud.refresh();
               }).catch(error => {
                 // 错误已在上层处理
@@ -655,31 +889,58 @@ export default {
   font-weight: 500;
 }
 
-.product-search-col{display: flex;justify-content: space-between;height: 36px;}
+.product-search-col{display: flex;justify-content: space-between;align-items: center;flex-wrap: wrap;min-height: 36px;}
+
+.platform-filter{display: flex;align-items: center;}
+
+.platform-filter-tip{color: #909399;font-size: 12px;}
+
+.product-pagination{display: flex;justify-content: flex-end;padding: 14px 16px;border-top: 1px solid #f2f3f5;}
 
 .product-active{
     display: inline-block;
 }
 .product-active-item {
-    padding: 5px 20px;
+    padding: 6px 18px;
     position: relative;
     cursor: pointer;
-    color: #666;
+    color: #606266;
     font-size: 14px;
-    transition: all 0.3s; /* 添加过渡效果 */
+    transition: color 0.2s;
+}
+
+.product-active-item:hover {
+    color: #1a71ff;
+}
+
+.product-active-item .count-num {
+    margin-left: 4px;
+    padding: 0 7px;
+    font-size: 12px;
+    color: #909399;
+    background: #f2f3f5;
+    border-radius: 9px;
+    line-height: 18px;
+    display: inline-block;
+}
+
+.product-active-item.checked .count-num {
+    color: #1a71ff;
+    background: #eef4ff;
 }
 
 .product-active-item::after {
   content: '';
   position: absolute;
-  left: 50%; /* 将伪元素水平居中于菜单项下方 */
+  left: 50%;
   bottom: -5px;
-  width: 40%; /* 设置伪元素的宽度，这里设置为菜单项宽度的一半作为示例 */
-  height: 3px; /* 设置伪元素的高度，即下边框的高度 */
-  background-color: #1a71ff; /* 设置下边框的颜色 */
-  transform: translateX(-50%); /* 将伪元素水平居中 */
-  opacity: 0; /* 初始状态下隐藏伪元素 */
-  transition: opacity 0.3s; /* 添加过渡效果 */
+  width: 24px;
+  height: 2px;
+  border-radius: 2px;
+  background-color: #1a71ff;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.2s;
 }
 
 /* 如果需要修改触发按钮的文字大小 */
@@ -690,11 +951,23 @@ export default {
     vertical-align: bottom;
 }
 
+/* 快速录菜按钮沿用淘宝闪购的橙色 */
+.custom-dropdown .el-button--primary {
+  background-color: #ff5000;
+  border-color: #ff5000;
+}
+.custom-dropdown .el-button--primary:hover,
+.custom-dropdown .el-button--primary:focus {
+  background-color: #ff6a1f;
+  border-color: #ff6a1f;
+}
+
 .product-active-item.checked::after {
-  opacity: 1; /* 选中状态下显示伪元素 */
+  opacity: 1;
 }
 .product-active-item.checked{
   font-weight: 600;
+  color: #1a71ff;
 }
 .el-icon-arrow-down {
     font-size: 14px;
@@ -703,98 +976,281 @@ export default {
 
 .product-options {
     display: flex;
-    justify-content: space-between;
-    padding-left: 30px;
+    align-items: flex-start;
+    gap: 16px;
 }
 
+/* 左侧分组栏 */
 .product-options .group-list {
+    flex: 0 0 200px;
     min-width: 200px;
-    margin-left: 10px;
-    padding-right: 3px;
-    background-color: #f8f8fa;
-    box-shadow: 0 1px 0 0 #f1f1f1;
-    cursor: pointer;
+    padding: 8px;
+    background-color: #fff;
+    border: 1px solid #ebeef5;
+    border-radius: 10px;
+    cursor: default;
 }
 
 .product-options .group-list .add-product {
-    padding: 23px 15px;
+    padding: 6px 8px 10px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid #f2f3f5;
 }
 
 .product-options .group-list .group-item {
-    padding: 20px 15px;
+    padding: 10px;
+    margin-bottom: 2px;
+    border-radius: 6px;
     position: relative;
-    color: #666;
-    font-size: 12px;
+    color: #606266;
+    font-size: 13px;
     display: flex;
+    align-items: center;
     justify-content: space-between;
+    transition: background-color 0.15s, color 0.15s;
 }
 
-s.group-list .group-item .el-icon-edit {
-    display: none; /* 初始状态隐藏 */
-}
-
-.group-list .group-item:hover .el-icon-edit {
-    display: inline-block !important; /* 鼠标悬停时显示 */
-    color: #1a71ff !important;
-    cursor: pointer;
-    font-size: 14px;
-}
-
-.product-options .group-list .group-item.checked {
-    background-color: #FFFFFF;
-    border-left: 4px solid #1a71ff;
+.product-options .group-list .group-item:hover {
+    background-color: #f5f7fa;
     color: #1a71ff;
 }
 
+.product-options .group-list .group-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-right: 8px;
+}
+
+.product-options .group-list .group-count {
+    color: #909399;
+    font-size: 12px;
+}
+
+.group-list .group-item .el-icon-edit {
+    display: none;
+}
+
+.group-list .group-item:hover .el-icon-edit {
+    display: inline-block !important;
+    color: #1a71ff !important;
+    cursor: pointer;
+    font-size: 13px;
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.group-list .group-item:hover .group-count {
+    visibility: hidden;
+}
+
+.product-options .group-list .el-badge.item {
+    position: absolute;
+    right: 28px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.product-options .group-list .group-item.checked {
+    background-color: #eef4ff;
+    color: #1a71ff;
+    font-weight: 600;
+}
+
+/* 右侧表格面板 */
 .product-options .table {
     flex: 1;
-    width: calc(100% - 200px);
+    min-width: 0;
+    background: #fff;
+    border: 1px solid #ebeef5;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.product-options .table .el-table th {
+    background-color: #fafafa !important;
+    color: #909399;
+    font-weight: 500;
+    font-size: 13px;
+    height: 44px;
+    padding: 0;
+}
+
+.product-options .table .el-table th.is-leaf {
+    border-bottom: 1px solid #f2f3f5;
+}
+
+.product-options .table .el-table td {
+    padding: 14px 0;
+    border-bottom: 1px solid #f2f3f5;
+}
+
+.product-options .table .el-table tr:last-child td {
+    border-bottom: none;
+}
+
+.product-options .table .el-table::before {
+    display: none;
 }
 
 .productTipInfo{
-    color:#666;
-    background-color: #f8f8fa;
-    box-shadow: 0 1px 0 0 #f1f1f1;
-    padding: 15px;
-    margin-left: 22px;
+    margin: 0 12px 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background-color: #f4f6f9;
+    color: #606266;
+    font-size: 13px;
 }
 
+/* 批量操作条 */
 .product-options .table .batchAll {
-    background-color: #f8f8fa;
-    box-shadow: 0 1px 0 0 #f1f1f1;
-    padding: 15px;
-}
-
-.batchAll-top {
-    margin-bottom: 10px;
-}
-
-.batchAll-bottom {
+    background-color: #fff;
+    padding: 12px 16px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    border-bottom: 1px solid #f2f3f5;
 }
 
-.view-mode {
-    margin-left: 20px;
+.product-options .table .batchAll .batchAll-top,
+.product-options .table .batchAll .batchAll-bottom {
+    display: contents;
+}
+
+.product-options .table .batchAll .batchItem {
     display: flex;
     align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+    margin-right: auto;
 }
 
 .product-options .table .batchAll .batch-item-home {
-    color: #666;
+    color: #909399;
+    font-size: 13px;
+    margin-right: 6px;
 }
 
 .product-options .table .batchAll .batch-item-list {
     padding: 5px 10px;
+    border-radius: 4px;
     cursor: pointer;
-    font-size: 14px;
-    color: #333;
+    font-size: 13px;
+    color: #606266;
+    transition: background-color 0.15s, color 0.15s;
 }
 
 .product-options .table .batchAll .batch-item-list:hover {
     color: #1a71ff;
-    background: #f8f8fa;
+    background: #f5f7fa;
+}
+
+.product-options .table .batchAll .batch-item-list.delActived:hover {
+    color: #f56c6c;
+    background: #fef0f0;
+}
+
+.batch-selected {
+    color: #606266;
+    font-size: 13px;
+    margin: 0 6px;
+}
+
+.batch-selected b {
+    color: #1a71ff;
+    font-weight: 600;
+}
+
+.view-mode {
+    margin-left: 12px;
+    display: flex;
+    align-items: center;
+}
+
+/* 商品单元格 */
+.product-cell {
+    display: flex;
+    align-items: center;
+}
+
+.product-thumb {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+.product-img {
+    width: 56px;
+    height: 56px;
+    border-radius: 8px;
+    display: block;
+}
+
+.thumb-empty {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    background: #fafafa;
+    border: 1px dashed #dcdfe6;
+    border-radius: 8px;
+    color: #c0c4cc;
+    font-size: 11px;
+    box-sizing: border-box;
+}
+
+.thumb-empty i {
+    font-size: 16px;
+}
+
+.off-shelf-tag {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 20px;
+    line-height: 20px;
+    text-align: center;
+    font-size: 12px;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 0 0 8px 8px;
+}
+
+.product-meta {
+    padding-left: 16px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.product-title {
+    color: #303133;
+    font-size: 14px;
+    line-height: 20px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.product-sub {
+    color: #909399;
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+.row-action {
+    margin-right: 16px;
+    margin-top: 8px;
+    font-size: 13px;
 }
 
 .product-options .table .no-product{
@@ -824,23 +1280,22 @@ s.group-list .group-item .el-icon-edit {
 .product-card-container {
     display: flex;
     flex-wrap: wrap;
-    gap: 20px;
-    margin-top: 20px;
+    gap: 16px;
+    padding: 16px;
 }
 
 .product-card {
-    width: 280px;
+    width: 260px;
     background-color: #ffffff;
-    border-radius: 8px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    padding: 15px;
+    border: 1px solid #ebeef5;
+    border-radius: 12px;
+    padding: 12px;
     position: relative;
-    transition: all 0.3s ease;
+    transition: box-shadow 0.2s ease;
 }
 
 .product-card:hover {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
 }
 
 .product-card-header {
@@ -872,9 +1327,9 @@ s.group-list .group-item .el-icon-edit {
 
 .product-image {
     width: 100%;
-    height: 180px;
-    margin-bottom: 15px;
-    border-radius: 6px;
+    height: 160px;
+    margin-bottom: 12px;
+    border-radius: 8px;
     overflow: hidden;
 }
 
@@ -884,16 +1339,30 @@ s.group-list .group-item .el-icon-edit {
     object-fit: cover;
 }
 
+.product-image .el-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.product-image .thumb-empty {
+    font-size: 13px;
+}
+
+.product-image .thumb-empty i {
+    font-size: 28px;
+}
+
 .product-info {
-    margin-bottom: 15px;
+    margin-bottom: 12px;
 }
 
 .product-name {
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 500;
-    color: #333333;
-    margin-bottom: 8px;
-    line-height: 1.4;
+    color: #303133;
+    margin-bottom: 6px;
+    line-height: 20px;
     height: 40px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -904,26 +1373,26 @@ s.group-list .group-item .el-icon-edit {
 
 .product-sales {
     font-size: 12px;
-    color: #999999;
-    margin-bottom: 8px;
+    color: #909399;
+    margin-bottom: 6px;
 }
 
 .product-price {
     font-size: 18px;
     font-weight: 600;
-    color: #ff4d4f;
+    color: #ff5000;
     margin-bottom: 4px;
 }
 
 .product-packing {
     font-size: 12px;
-    color: #999999;
+    color: #909399;
     margin-bottom: 4px;
 }
 
 .product-stock {
     font-size: 12px;
-    color: #999999;
+    color: #909399;
 }
 
 .product-actions {

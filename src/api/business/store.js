@@ -91,6 +91,18 @@ export function getStoreList(params) {
   });
 }
 
+/**
+ * 获取商家列表（平台端筛选用）
+ * @param {*} data
+ */
+export function getBusinessList(data) {
+  return request({
+    url: "/business/getBusinessList",
+    method: "post",
+    data
+  });
+}
+
 
 /**
  * 门店上线

@@ -2,7 +2,7 @@
 <div ref="container" style="height:calc(100vh - 150px);overflow-y:auto;overflow-x:hidden;box-sizing: border-box;">
    <div class="container-form" style="box-sizing:border-box;width:73%;margin-left:15px;">
        <el-page-header class="cusomter-header" @back="$router.replace('index')" :content="form.id>0 ? '编辑商品':'手动录菜'"></el-page-header>
-        <div class="sticky-tabs">
+        <div ref="stickyTabs" class="sticky-tabs">
                 <!-- Tabs 组件 -->
                 <el-tabs v-model="activeTab" @tab-click="handleTabClick" style="background-color: #ffffff; ">
                     <el-tab-pane label="基础信息" name="tab1"></el-tab-pane>
@@ -280,6 +280,7 @@ export default {
       form: {
         id:null,
         productName:'',
+        storeId:"",
         groupId:0,
         categories: [],
         imageUrl:[],
@@ -346,6 +347,10 @@ async created(){
          }
     }
     this.form.groupId = this.$route.query.groupId
+    // 平台端商家上下文由列表页通过路由参数带入，商家端仍由 axios 注入
+    if(this.$route.query.storeId){
+      this.form.storeId = Number(this.$route.query.storeId)
+    }
   },
   methods: {
     updateTitle() {
@@ -372,32 +377,23 @@ async created(){
        }
     },
    // 标签点击事件处理函数
-   handleTabClick(tab, event) {
-      // 根据标签页的 name 属性确定目标内容区域的 ref
+   handleTabClick(tab) {
       const contentRef = `content${tab.name.replace('tab', '')}`;
-
       this.$nextTick(() => {
-        const targetElement = this.$refs[contentRef];
-        if (targetElement) {
-          const container = this.$refs.container;
-          const stickyTabsHeight = 50;
-          
-          // ✅ 使用 getBoundingClientRect 获取精确位置
-          const elementRect = targetElement.getBoundingClientRect();
-          const containerRect = container.getBoundingClientRect();
-          
-          // 计算元素相对于容器顶部的偏移（需要考虑页面滚动）
-          const elementOffsetTop = elementRect.top - containerRect.top;
-          
-          // 计算目标滚动位置：让元素顶部刚好在 sticky tabs 下方
-          const targetScrollTop = container.scrollTop + elementOffsetTop - stickyTabsHeight;
-          
-          // 平滑滚动
-          container.scrollTo({
-            top: targetScrollTop,
-            behavior: 'smooth'
-          });
-        }
+        const contentEl = this.$refs[contentRef];
+        if (!contentEl) return;
+        // 锚点取区块标题：滚到内容块顶部会把「详细信息」这类标题滚出可视区
+        const anchorEl = contentEl.previousElementSibling || contentEl;
+        const container = this.$refs.container;
+        const stickyHeight = this.$refs.stickyTabs
+          ? this.$refs.stickyTabs.getBoundingClientRect().height
+          : 50;
+        const containerRect = container.getBoundingClientRect();
+        const anchorOffsetTop = anchorEl.getBoundingClientRect().top - containerRect.top;
+        container.scrollTo({
+          top: Math.max(0, container.scrollTop + anchorOffsetTop - stickyHeight),
+          behavior: 'smooth'
+        });
       });
    },
     /***
@@ -405,7 +401,7 @@ async created(){
      */
     async getProductGroupList() {
      try {
-       let response_data = await fetchProductGroup();
+       let response_data = await fetchProductGroup({ storeId: this.$route.query.storeId });
        this.productGroupList = response_data.result || [];
      } catch (error) {
        this.productGroupList = [];

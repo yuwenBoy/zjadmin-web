@@ -33,6 +33,15 @@ const user = {
                 login(userInfo).then(async res => {
                        let data = res.result;
                        let userType = data.user.userType;
+                       // 构建期端标识校验：商家端只允许商家账号，平台端只允许平台账号；未设置（本地开发）不限制
+                       const appEnd = process.env.VUE_APP_APP_END;
+                       const isPlatformAccount = Number(userType) === 1;
+                       if ((appEnd === 'merchant' && isPlatformAccount) || (appEnd === 'platform' && !isPlatformAccount)) {
+                           const error = new Error(appEnd === 'merchant' ? '该账号不是商家账号，请使用商家账号登录' : '该账号不是平台账号，请使用平台管理员账号登录');
+                           error.isEndMismatch = true;
+                           reject(error);
+                           return;
+                       }
                          if(window.electronAPI){
                             // ✅ 保存 Token 到主进程
                             window.electronAPI.setToken(data.accessToken)
