@@ -1,6 +1,9 @@
+import { API_BASE_ORIGIN } from '@/config/api';
+
 // 统一请求路径前缀
-let baseUrl = 'basic-api',
-apiUrl = 'http://127.0.0.1:9000/';
+const baseUrl = process.env.VUE_APP_BASEURL || 'basic-api';
+const apiUrl = API_BASE_ORIGIN + '/';
+
 const api = {
     state: {
         // 部署包上传

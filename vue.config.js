@@ -7,6 +7,22 @@ function resolve(dir) {
 
 console.log(`项目当前环境:${process.env.NODE_ENV}`)
 const system_name = defaultSettings.title
+
+// Electron 主进程要读后端地址，写成独立文件供打包后读取
+const AppConfigPlugin = {
+  apply(compiler) {
+    compiler.hooks.emit.tapAsync('AppConfigPlugin', (compilation, cb) => {
+      const content = JSON.stringify({
+        apiOrigin: (process.env.VUE_APP_URL || 'http://127.0.0.1:9000').replace(/\/+$/, ''),
+        apiPrefix: process.env.VUE_APP_BASEURL || 'basic-api'
+      })
+      const { RawSource } = require('webpack-sources')
+      compilation.assets['app-config.json'] = new RawSource(content)
+      cb()
+    })
+  }
+}
+
 module.exports = {
   publicPath: './',
   outputDir: 'dist',
@@ -28,6 +44,7 @@ module.exports = {
     // provide the app's title in webpack's name field, so that
     // it can be accessed in index.html to inject the correct title.
     name: system_name,
+    plugins: [AppConfigPlugin],
     resolve: {
       alias: {
         '@': resolve('src'),

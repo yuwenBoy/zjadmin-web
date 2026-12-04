@@ -2,9 +2,13 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 console.log('✅ preload.js 加载成功')
 
+// 后端地址：同步取一次，供上传类组件拼绝对地址
+const apiBase = ipcRenderer.sendSync('get-api-base')
+
 // 暴露安全的 Electron API
 contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
+  apiBase,
   // 窗口控制
   minimize: () => ipcRenderer.send('window-minimize'),
   maximize: () => ipcRenderer.send('window-maximize'),

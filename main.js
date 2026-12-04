@@ -11,9 +11,25 @@ let tray = null
 let flashTimer = null
 const isDev = process.env.NODE_ENV === 'development'
 
+// 打包后 dist/** 被封进 app.asar，必须用 app.getAppPath() 才能解析到 asar 内部路径
+const appPath = app.getAppPath()
+
+// 后端地址：构建期由 .env.electron 的 VUE_APP_URL 注入，打包时由 vue.config.js 写入 dist/app-config.json
+let apiOrigin = 'http://127.0.0.1:9000'
+try {
+  const cfgPath = isDev
+    ? path.join(process.cwd(), 'dist', 'app-config.json')
+    : path.join(appPath, 'dist', 'app-config.json')
+  const cfg = JSON.parse(require('fs').readFileSync(cfgPath, 'utf8'))
+  if (cfg && cfg.apiOrigin) apiOrigin = cfg.apiOrigin
+} catch (e) {
+  console.log('未找到 app-config.json，使用默认后端地址', e.message)
+}
+
+// 打包后 public/ 会被复制进 dist/，所以生产环境从 dist 下读图标和提示音
 const staticPath = isDev
   ? path.join(process.cwd(), 'public')
-  : path.join(process.resourcesPath, 'public')
+  : path.join(appPath, 'dist')
 
 const normalIcon = nativeImage.createFromPath(path.join(staticPath, 'icons', 'tray-icon.png'))
 const emptyIcon = nativeImage.createFromPath(path.join(staticPath, 'icons', 'empty-icon.png'))
@@ -51,7 +67,7 @@ function createWindow(url = null, options = {}) {
     win.loadURL(url || 'http://localhost:3500')
     win.webContents.openDevTools()
   } else {
-    win.loadURL(url || `file://${path.join(staticPath, 'dist/index.html')}`)
+    win.loadURL(url || `file://${path.join(staticPath, 'index.html')}`)
   }
 
   win.on('close', (event) => {
@@ -156,9 +172,13 @@ ipcMain.on('open-devtools', (event) => {
 })
 
 // Token 管理
+ipcMain.on('get-api-base', (event) => {
+  event.returnValue = apiOrigin
+})
+
 ipcMain.handle('get-auth-config', () => {
   return {
-    apiBase: isDev ? 'http://localhost:9000' : 'https://your-api.com',
+    apiBase: apiOrigin,
     token: store.get('authToken') || ''
   }
 })
@@ -209,8 +229,9 @@ app.whenReady().then(() => {
   globalShortcut.register('F12', () => mainWindow.webContents.openDevTools())
   globalShortcut.register('F5', () => mainWindow.reload())
 
-  if (!isDev) {
-    autoUpdater.checkForUpdatesAndNotify()
+  // 未配置发布源时跳过自动更新检查，避免启动即报错
+  if (!isDev && autoUpdater.getFeedURL()) {
+    autoUpdater.checkForUpdatesAndNotify().catch(() => {})
   }
 
   app.on('activate', () => {

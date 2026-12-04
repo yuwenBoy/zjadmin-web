@@ -15,7 +15,7 @@
     "svgo": "svgo -f src/assets/icons/svg --config=src/assets/icons/svgo.yml",
     "new": "plop",
     "electron:dev": "cross-env NODE_ENV=development electron .",
-    "electron:build": "npm run build:merchant && electron-builder",
+    "electron:build": "cross-env NODE_OPTIONS=--openssl-legacy-provider VUE_APP_APP_END=merchant vue-cli-service build --mode electron && electron-builder",
     "electron:dev-all": "concurrently \"npm run dev\" \"npm run electron:dev\"",
     "build": "cross-env NODE_OPTIONS=--openssl-legacy-provider vue-cli-service build",
     "build:merchant": "cross-env NODE_OPTIONS=--openssl-legacy-provider VUE_APP_APP_END=merchant vue-cli-service build",
@@ -33,7 +33,7 @@
       "preload.js"
     ],
     "win": {
-      "icon": "build/icons/icon.ico",
+      "icon": "src/assets/images/logo.png",
       "target": "nsis"
     },
     "nsis": {
