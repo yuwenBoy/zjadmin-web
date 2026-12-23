@@ -136,7 +136,7 @@
     </div>
   </template>
     <script>
-  import crudUser from "@/api/shop/goods";
+  import { create } from "@/api/business/signup";
   import CRUD, { presenter } from "@crud/crud";
   import OPTOperation from "@crud/OPT.operation";
   import pagination from "@crud/Pagination";
@@ -148,9 +148,17 @@
     },
     cruds() {
       return CRUD({
-        title: "用户",
+        title: "商家",
         url: "/business/getBusinessList",
-        crudMethod: { ...crudUser },
+        crudMethod: {
+          add: create,
+          // 后端暂无商家删除接口，返回失败提示，避免调用不存在的 /spu/* 接口
+          del: () =>
+            Promise.resolve({
+              success: false,
+              message: "商家账号暂不支持删除，请联系平台管理员处理",
+            }),
+        },
       });
     },
     mixins: [presenter()],

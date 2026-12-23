@@ -152,6 +152,9 @@
               <el-tag type="danger" v-if="scope.row.targetType === 3"
                 >修改门店头像</el-tag
               >
+              <el-tag type="warning" v-if="scope.row.targetType === 4"
+                >商品</el-tag
+              >
             </template>
           </el-table-column>
           <el-table-column label="目标对象" prop="targetId" align="center" width="120" :show-overflow-tooltip="true">
@@ -161,6 +164,9 @@
                 {{ scope.row.store.id }} - {{ scope.row.store.storeName }}
               </span>
               <span v-if="scope.row.targetType === 3">修改门店头像</span>
+              <span v-if="scope.row.targetType === 4">
+                {{ scope.row.product ? scope.row.product.id + ' - ' + scope.row.product.productName : '商品' }}
+              </span>
             </template>
           </el-table-column>
           <el-table-column

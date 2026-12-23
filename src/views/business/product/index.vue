@@ -209,8 +209,10 @@
                                                 </div>
                                                 <div class="product-meta">
                                                     <span class="product-title">{{ scope.row.productName }}</span>
+                                                    <span v-if="scope.row.status==0" class="audit-tag audit-pending">审核中</span>
+                                                    <span v-if="scope.row.status==2" class="audit-tag audit-rejected">审核驳回</span>
                                                     <span class="product-sub">月售：0</span>
-                                                </div>  
+                                                </div>
                                         </div>
                                     </template>
                                 </el-table-column>
@@ -261,8 +263,10 @@
                                                 </div>
                                                 <div class="product-meta">
                                                     <span class="product-title">{{ scope.row.productName }}</span>
+                                                    <span v-if="scope.row.status==0" class="audit-tag audit-pending">审核中</span>
+                                                    <span v-if="scope.row.status==2" class="audit-tag audit-rejected">审核驳回</span>
                                                     <span class="product-sub">月售：0</span>
-                                                </div>  
+                                                </div>
                                         </div>
                                     </template>
                                 </el-table-column>
@@ -1223,6 +1227,27 @@ export default {
     color: #fff;
     background: rgba(0, 0, 0, 0.5);
     border-radius: 0 0 8px 8px;
+}
+
+.audit-tag {
+    display: inline-block;
+    align-self: flex-start;
+    margin-top: 2px;
+    padding: 0 6px;
+    height: 18px;
+    line-height: 18px;
+    font-size: 12px;
+    border-radius: 2px;
+}
+
+.audit-pending {
+    color: #e6a23c;
+    background: #fdf6ec;
+}
+
+.audit-rejected {
+    color: #f56c6c;
+    background: #fef0f0;
 }
 
 .product-meta {

@@ -63,6 +63,28 @@
 
       <!-- 内容区域 -->
       <div class="content-area">
+        <!-- 商品基本信息 -->
+        <div class="section" v-if="isProduct">
+          <div class="section-title">商品基本信息</div>
+          <div class="compare-box">
+            <div class="compare-col">
+              <div class="col-title">提交信息</div>
+              <div class="info-row highlight"><span class="label">商品名称</span><span class="value">{{ getVal(auditData, 'afterData.productName') || '-' }}</span></div>
+              <div class="info-row"><span class="label">商品描述</span><span class="value">{{ getVal(auditData, 'afterData.description') || '-' }}</span></div>
+              <div class="info-row"><span class="label">商品图片</span><span class="value">
+                <img
+                  v-if="productFirstImage"
+                  :src="productFirstImage"
+                  alt="商品图片"
+                  style="width: 80px; height: 80px; object-fit: cover; border-radius: 4px;"
+                  @click="previewImage(productFirstImage)"
+                >
+                <template v-else>-</template>
+              </span></div>
+            </div>
+          </div>
+        </div>
+
         <!-- 商家基本信息 -->
         <div class="section" v-if="isBusiness">
           <div class="section-title">商家基本信息</div>
@@ -326,7 +348,8 @@ export default {
       statusDesc: '',
       pageTitle: '',
       isStore: false,
-      isBusiness: false
+      isBusiness: false,
+      isProduct: false
     };
   },
   computed: {
@@ -340,6 +363,12 @@ export default {
         default:
           return 'pending';
       }
+    },
+    productFirstImage() {
+      const imageUrl = this.getVal(this.auditData, 'afterData.imageUrl');
+      if (!imageUrl) return '';
+      if (Array.isArray(imageUrl)) return imageUrl[0] || '';
+      return String(imageUrl).split(',')[0] || '';
     }
   },
   mounted() {
@@ -381,27 +410,32 @@ export default {
           this.pageTitle = '商家入驻审核';
           this.isBusiness = true;
           this.isStore = false;
+          this.isProduct = false;
           break;
         case 2:
         case 3:
           this.pageTitle = '门店信息审核';
           this.isStore = true;
           this.isBusiness = false;
+          this.isProduct = false;
           break;
         case 4:
           this.pageTitle = '商品审核';
           this.isStore = false;
           this.isBusiness = false;
+          this.isProduct = true;
           break;
         case 5:
           this.pageTitle = '骑手审核';
           this.isStore = false;
           this.isBusiness = false;
+          this.isProduct = false;
           break;
         default:
           this.pageTitle = '审核详情';
           this.isStore = false;
           this.isBusiness = false;
+          this.isProduct = false;
       }
     },
 
