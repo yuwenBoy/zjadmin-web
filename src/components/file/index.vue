@@ -200,14 +200,18 @@ export default {
     },
 
     async handleRemove(file) {
-      // 1. 调用后端删除七牛图片
-      await request({
-        url: "/oss/removeImg",
-        method: "post",
-        params: {
-          imageUrl: file.url,
-        },
-      });
+      // 1. 调用后端删除七牛图片（未登录或删除失败时不阻塞本地移除）
+      try {
+        await request({
+          url: "/oss/removeImg",
+          method: "post",
+          params: {
+            imageUrl: file.url,
+          },
+        });
+      } catch (e) {
+        // ignore
+      }
       const index = this.fileList.findIndex((f) => f.uid === file.uid);
       if (index > -1) {
         this.fileList.splice(index, 1);

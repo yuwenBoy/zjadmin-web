@@ -26,9 +26,9 @@
             </div>
             <div class="info-item">
               <span class="label">状态</span>
-              <span class="value" :class="statusClass">{{ statusText }}</span>
+              <span class="value">{{ statusText }}</span>
             </div>
-            <div class="info-item" v-if="getVal(auditData, 'status') !== 0">
+            <div class="info-item">
               <span class="label">审核人</span>
               <span class="value">{{ getVal(auditData, 'operator.cname') || '-' }}</span>
             </div>
@@ -36,29 +36,26 @@
               <span class="label">提交时间</span>
               <span class="value">{{ formatDate(getVal(auditData, 'createdAt')) || '-' }}</span>
             </div>
-            <div class="info-item" v-if="getVal(auditData, 'status') !== 0 && getVal(auditData, 'auditAt')">
+            <div class="info-item">
               <span class="label">审核时间</span>
-              <span class="value">{{ formatDate(getVal(auditData, 'auditAt')) }}</span>
-            </div>
-            <div class="info-item" v-if="getVal(auditData, 'reason')">
-              <span class="label">审核意见</span>
-              <span class="value">{{ getVal(auditData, 'reason') }}</span>
+              <span class="value">{{ formatDate(getVal(auditData, 'auditAt')) || '-' }}</span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 驳回问题 -->
-      <div class="section" v-if="auditData.status === 2 && auditData.rejectReason">
-        <div class="section-title">驳回问题</div>
-        <div class="problem-list">
-          <div v-for="(problems, fieldKey) in auditData.rejectReason" :key="fieldKey" class="problem-item">
-            <span class="problem-title">{{ getFieldName(fieldKey) }}</span>
-            <div v-for="(problem, index) in problems" :key="index" class="problem-desc">
-              {{ index + 1 }}. {{ problem.reason }}
+      <!-- 审核意见 / 驳回问题 -->
+      <div class="section" v-if="hasAuditOpinion">
+        <div class="section-title">{{ getVal(auditData, 'status') === 2 ? '驳回问题' : '审核意见' }}</div>
+        <div v-if="reasonGroups.length" class="problem-list">
+          <div v-for="group in reasonGroups" :key="group.fieldKey" class="problem-item">
+            <span class="problem-title">{{ getFieldName(group.fieldKey) }}</span>
+            <div v-for="(desc, index) in group.reasons" :key="index" class="problem-desc">
+              {{ index + 1 }}. {{ desc }}
             </div>
           </div>
         </div>
+        <div v-else class="opinion-text">{{ auditOpinionText }}</div>
       </div>
 
       <!-- 内容区域 -->
@@ -66,17 +63,17 @@
         <!-- 商品基本信息 -->
         <div class="section" v-if="isProduct">
           <div class="section-title">商品基本信息</div>
-          <div class="compare-box">
+          <div class="compare-box single-col">
             <div class="compare-col">
               <div class="col-title">提交信息</div>
-              <div class="info-row highlight"><span class="label">商品名称</span><span class="value">{{ getVal(auditData, 'afterData.productName') || '-' }}</span></div>
+              <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.productName', 'afterData.productName') }"><span class="label">商品名称</span><span class="value">{{ getVal(auditData, 'afterData.productName') || '-' }}</span></div>
               <div class="info-row"><span class="label">商品描述</span><span class="value">{{ getVal(auditData, 'afterData.description') || '-' }}</span></div>
               <div class="info-row"><span class="label">商品图片</span><span class="value">
                 <img
                   v-if="productFirstImage"
                   :src="productFirstImage"
                   alt="商品图片"
-                  style="width: 80px; height: 80px; object-fit: cover; border-radius: 4px;"
+                  style="width: 80px; height: 80px; object-fit: cover; border-radius: 0;"
                   @click="previewImage(productFirstImage)"
                 >
                 <template v-else>-</template>
@@ -91,20 +88,21 @@
           <div class="compare-box">
             <div class="compare-col">
               <div class="col-title">修改前</div>
-              <div class="info-list">
+              <div v-if="hasBeforeData" class="info-list">
                 <div class="info-row"><span class="label">商家名称</span><span class="value">{{ getVal(auditData, 'beforeData.business.businessName') || '-' }}</span></div>
                 <div class="info-row"><span class="label">详细地址</span><span class="value">{{ getVal(auditData, 'beforeData.business.detailAddress') || '-' }}</span></div>
                 <div class="info-row"><span class="label">联系人</span><span class="value">{{ getVal(auditData, 'beforeData.business.contactPerson') || '-' }}</span></div>
                 <div class="info-row"><span class="label">联系电话</span><span class="value">{{ getVal(auditData, 'beforeData.business.contactPhone') || '-' }}</span></div>
               </div>
+              <div v-else class="empty-compare">暂无修改前数据</div>
             </div>
             <div class="compare-col">
               <div class="col-title">修改后</div>
               <div class="info-list">
-                <div class="info-row highlight"><span class="label">商家名称</span><span class="value">{{ getVal(auditData, 'afterData.business.businessName') || '-' }}</span></div>
-                <div class="info-row highlight"><span class="label">详细地址</span><span class="value">{{ getVal(auditData, 'afterData.business.detailAddress') || '-' }}</span></div>
-                <div class="info-row highlight"><span class="label">联系人</span><span class="value">{{ getVal(auditData, 'afterData.business.contactPerson') || '-' }}</span></div>
-                <div class="info-row highlight"><span class="label">联系电话</span><span class="value">{{ getVal(auditData, 'afterData.business.contactPhone') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.business.businessName', 'afterData.business.businessName') }"><span class="label">商家名称</span><span class="value">{{ getVal(auditData, 'afterData.business.businessName') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.business.detailAddress', 'afterData.business.detailAddress') }"><span class="label">详细地址</span><span class="value">{{ getVal(auditData, 'afterData.business.detailAddress') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.business.contactPerson', 'afterData.business.contactPerson') }"><span class="label">联系人</span><span class="value">{{ getVal(auditData, 'afterData.business.contactPerson') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.business.contactPhone', 'afterData.business.contactPhone') }"><span class="label">联系电话</span><span class="value">{{ getVal(auditData, 'afterData.business.contactPhone') || '-' }}</span></div>
               </div>
             </div>
           </div>
@@ -116,22 +114,23 @@
           <div class="compare-box">
             <div class="compare-col">
               <div class="col-title">修改前</div>
-              <div class="info-list">
+              <div v-if="hasBeforeData" class="info-list">
                 <div class="info-row"><span class="label">门店名称</span><span class="value">{{ getVal(auditData, 'beforeData.store.storeName') || '-' }}</span></div>
                 <div class="info-row"><span class="label">详细地址</span><span class="value">{{ getVal(auditData, 'beforeData.store.detailAddress') || '-' }}</span></div>
                 <div class="info-row"><span class="label">联系电话</span><span class="value">{{ getVal(auditData, 'beforeData.store.contactPhone') || '-' }}</span></div>
                 <div class="info-row"><span class="label">经度</span><span class="value">{{ getVal(auditData, 'beforeData.store.longitude') || '-' }}</span></div>
                 <div class="info-row"><span class="label">纬度</span><span class="value">{{ getVal(auditData, 'beforeData.store.latitude') || '-' }}</span></div>
               </div>
+              <div v-else class="empty-compare">暂无修改前数据</div>
             </div>
             <div class="compare-col">
               <div class="col-title">修改后</div>
               <div class="info-list">
-                <div class="info-row highlight"><span class="label">门店名称</span><span class="value">{{ getVal(auditData, 'afterData.store.storeName') || '-' }}</span></div>
-                <div class="info-row highlight"><span class="label">详细地址</span><span class="value">{{ getVal(auditData, 'afterData.store.detailAddress') || '-' }}</span></div>
-                <div class="info-row highlight"><span class="label">联系电话</span><span class="value">{{ getVal(auditData, 'afterData.store.contactPhone') || '-' }}</span></div>
-                <div class="info-row highlight"><span class="label">经度</span><span class="value">{{ getVal(auditData, 'afterData.store.longitude') || '-' }}</span></div>
-                <div class="info-row highlight"><span class="label">纬度</span><span class="value">{{ getVal(auditData, 'afterData.store.latitude') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.store.storeName', 'afterData.store.storeName') }"><span class="label">门店名称</span><span class="value">{{ getVal(auditData, 'afterData.store.storeName') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.store.detailAddress', 'afterData.store.detailAddress') }"><span class="label">详细地址</span><span class="value">{{ getVal(auditData, 'afterData.store.detailAddress') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.store.contactPhone', 'afterData.store.contactPhone') }"><span class="label">联系电话</span><span class="value">{{ getVal(auditData, 'afterData.store.contactPhone') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.store.longitude', 'afterData.store.longitude') }"><span class="label">经度</span><span class="value">{{ getVal(auditData, 'afterData.store.longitude') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.store.latitude', 'afterData.store.latitude') }"><span class="label">纬度</span><span class="value">{{ getVal(auditData, 'afterData.store.latitude') || '-' }}</span></div>
               </div>
             </div>
           </div>
@@ -267,7 +266,7 @@
                 <span class="time">{{ formatDate(getVal(auditData, 'auditAt')) }}</span>
                 <span class="desc" :class="getVal(auditData, 'status') === 1 ? 'success' : 'danger'">
                   {{ getVal(auditData, 'operator.cname') || '系统' }} {{ getVal(auditData, 'status') === 1 ? '审核通过' : '审核驳回' }}
-                  <span v-if="getVal(auditData, 'reason')">：{{ getVal(auditData, 'reason') }}</span>
+                  <span v-if="auditOpinionText">：{{ auditOpinionText }}</span>
                 </span>
               </div>
             </div>
@@ -298,8 +297,8 @@
           </div>
         </div>
         <div class="action-bar" v-if="getVal(auditData, 'status') === 0">
-          <el-button @click="handleReject" :disabled="!hasCheckedAnyRisk()">驳回</el-button>
-          <el-button type="primary" @click="handlePass">通过</el-button>
+          <el-button type="danger" plain class="audit-action-btn" @click="handleReject" :disabled="!hasCheckedAnyRisk()">驳回</el-button>
+          <el-button type="success" class="audit-action-btn" @click="handlePass">通过</el-button>
         </div>
       </div>
 
@@ -369,6 +368,50 @@ export default {
       if (!imageUrl) return '';
       if (Array.isArray(imageUrl)) return imageUrl[0] || '';
       return String(imageUrl).split(',')[0] || '';
+    },
+    auditOpinion() {
+      const raw = this.getVal(this.auditData, 'reason');
+      if (!raw) return { groups: [], text: '' };
+      const text = String(raw).trim();
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const groups = Object.keys(parsed)
+            .map((fieldKey) => {
+              const items = Array.isArray(parsed[fieldKey]) ? parsed[fieldKey] : [];
+              const reasons = items
+                .map((item) => (typeof item === 'string' ? item : item && (item.reason || item.riskReason || item.riskName)))
+                .filter(Boolean);
+              return { fieldKey, reasons };
+            })
+            .filter((group) => group.reasons.length > 0);
+          const allReasons = groups.reduce((acc, group) => acc.concat(group.reasons), []);
+          return { groups, text: allReasons.join('；') };
+        }
+      } catch (e) {
+        // 非 JSON 文本，按纯文本展示
+      }
+      return { groups: [], text };
+    },
+    reasonGroups() {
+      return this.auditOpinion.groups;
+    },
+    auditOpinionText() {
+      return this.auditOpinion.text;
+    },
+    hasAuditOpinion() {
+      return Boolean(this.auditOpinion.text);
+    },
+    hasBeforeData() {
+      const before = this.getVal(this.auditData, 'beforeData');
+      if (!before || typeof before !== 'object') return false;
+      return Object.keys(before).some((key) => {
+        const val = before[key];
+        if (val && typeof val === 'object') {
+          return Object.values(val).some((v) => v !== null && v !== undefined && v !== '');
+        }
+        return val !== null && val !== undefined && val !== '';
+      });
     }
   },
   mounted() {
@@ -407,32 +450,37 @@ export default {
     setTargetType(targetType) {
       switch (targetType) {
         case 1:
-          this.pageTitle = '商家入驻审核';
+          this.pageTitle = '商家入驻审核详情';
           this.isBusiness = true;
           this.isStore = false;
           this.isProduct = false;
           break;
         case 2:
+          this.pageTitle = '门店信息修改审核详情';
+          this.isStore = true;
+          this.isBusiness = false;
+          this.isProduct = false;
+          break;
         case 3:
-          this.pageTitle = '门店信息审核';
+          this.pageTitle = '门店头像修改审核详情';
           this.isStore = true;
           this.isBusiness = false;
           this.isProduct = false;
           break;
         case 4:
-          this.pageTitle = '商品审核';
+          this.pageTitle = '商品审核详情';
           this.isStore = false;
           this.isBusiness = false;
           this.isProduct = true;
           break;
         case 5:
-          this.pageTitle = '骑手审核';
+          this.pageTitle = '骑手审核详情';
           this.isStore = false;
           this.isBusiness = false;
           this.isProduct = false;
           break;
         default:
-          this.pageTitle = '审核详情';
+          this.pageTitle = '审核记录详情';
           this.isStore = false;
           this.isBusiness = false;
           this.isProduct = false;
@@ -452,8 +500,10 @@ export default {
 
     formatDate(date) {
       if (!date || date === '-') return '-';
-      const d = new Date(date.replace(/\/+/g, '-'));
-      if (isNaN(d.getTime())) return date;
+      const text = String(date);
+      if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text) && text.startsWith('1970-01-01')) return '-';
+      const d = new Date(text.replace(/\/+/g, '-'));
+      if (isNaN(d.getTime()) || d.getTime() <= 0) return '-';
       return `${d.getFullYear()}-${(d.getMonth() + 1).toString().padStart(2, '0')}-${d.getDate().toString().padStart(2, '0')} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
     },
 
@@ -482,6 +532,12 @@ export default {
           this.$message.error('审核通过失败：' + (error.message || ''));
         }
       }
+    },
+
+    isChanged(beforePath, afterPath) {
+      const before = this.getVal(this.auditData, beforePath);
+      const after = this.getVal(this.auditData, afterPath);
+      return Boolean(after) && String(before || '') !== String(after || '');
     },
 
     getFieldName(fieldKey) {
@@ -559,15 +615,6 @@ export default {
           this.$message.error('驳回失败：' + error.message);
         }
       }
-    },
-
-    getTotalRejectProblems() {
-      const rejectReason = this.auditData.rejectReason || {};
-      let total = 0;
-      Object.keys(rejectReason).forEach(fieldKey => {
-        total += Array.isArray(rejectReason[fieldKey]) ? rejectReason[fieldKey].length : 0;
-      });
-      return total;
     }
   }
 };
@@ -575,7 +622,10 @@ export default {
 
 <style scoped>
 .app-container {
-  padding: 0;
+  padding: 12px 16px 16px;
+  margin: 0;
+  background: #f5f7fa;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   height: calc(100vh - 84px);
@@ -584,26 +634,37 @@ export default {
 /* 固定的顶部返回行 */
 .fixed-header {
   position: relative;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  padding: 12px 14px;
+  min-height: 60px;
+  padding: 14px 24px;
+  box-sizing: border-box;
   background: #fff;
+  border: 1px solid #ebeef5;
   border-bottom: 1px solid #ebeef5;
+  border-radius: 0;
+  margin-bottom: 0;
 }
 
 .header-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 
 .back-btn {
-  color: #409eff;
+  color: #606266;
   font-size: 14px;
+  padding: 0;
+}
+
+.back-btn:hover {
+  color: #409eff;
 }
 
 .page-title {
-  font-size: 14px;
+  font-size: 16px;
   color: #303133;
   font-weight: 600;
 }
@@ -611,8 +672,24 @@ export default {
 /* 可滚动的内容区域 */
 .scrollable-content {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 14px;
+  padding: 20px 24px 32px;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-top: none;
+  border-radius: 0;
+}
+
+.app-container >>> .el-button,
+.app-container >>> .el-input__inner,
+.app-container >>> .el-dialog {
+  border-radius: 0;
+}
+
+.detail-header {
+  padding: 0;
+  margin-bottom: 24px;
 }
 
 .content-area {
@@ -620,111 +697,147 @@ export default {
 }
 
 .section {
+  padding: 0;
+  margin-bottom: 24px;
   background: #fff;
-  border-radius: 4px;
-  padding: 14px;
-  margin-bottom: 14px;
-}
-
-.detail-header ~ .section,
-.scrollable-content > .section:first-child {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
 }
 
 .section-title {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   color: #303133;
+  display: flex;
+  align-items: center;
   margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #ebeef5;
+}
+
+.section-title::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  margin-right: 7px;
+  border-radius: 0;
+  background: #409eff;
+}
+
+/* 扁平表单：字段上下结构，每个字段下方一条虚线 */
+.info-grid-wrapper {
+  padding: 0;
 }
 
 .info-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 32px;
+  row-gap: 0;
 }
 
 .info-item {
   display: flex;
-  justify-content: space-between;
-  padding: 8px 10px;
-  background: #fafafa;
-  border-radius: 4px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 0 12px;
+  border-bottom: 1px dashed #dcdfe6;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+@media screen and (max-width: 1100px) {
+  .info-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .info-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .info-item .label {
   color: #909399;
+  font-size: 14px;
 }
 
 .info-item .value {
   color: #303133;
-}
-
-.info-item .value.success {
-  color: #67c23a;
-}
-
-.info-item .value.danger {
-  color: #f56c6c;
-}
-
-.info-item .value.pending {
-  color: #e6a23c;
+  font-size: 14px;
+  text-align: left;
+  word-break: break-all;
 }
 
 .problem-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
 .problem-item {
-  padding: 10px;
-  background: #fef0f0;
-  border-radius: 4px;
-  border-left: 3px solid #f56c6c;
+  padding: 8px 0;
+  border-bottom: 1px dashed #dcdfe6;
+}
+
+.problem-item:last-child {
+  border-bottom: none;
 }
 
 .problem-title {
   display: block;
-  color: #f56c6c;
+  color: #303133;
   font-weight: 600;
-  margin-bottom: 6px;
+  font-size: 14px;
+  margin-bottom: 4px;
 }
 
 .problem-desc {
-  color: #606266;
-  font-size: 13px;
+  color: #303133;
+  font-size: 14px;
   line-height: 1.6;
 }
 
+/* 扁平表格：浅灰表头 + 细实线边框 */
 .compare-box {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid #ebeef5;
+}
+
+.compare-box.single-col {
+  grid-template-columns: 1fr;
 }
 
 .compare-col {
-  background: #fafafa;
-  border-radius: 4px;
-  padding: 12px;
+  background: #fff;
+  padding: 0;
+}
+
+.compare-col + .compare-col {
+  border-left: 1px solid #ebeef5;
 }
 
 .col-title {
   font-weight: 600;
   color: #303133;
-  margin-bottom: 10px;
+  margin: 0;
+  padding: 9px 14px;
+  border-bottom: 1px solid #ebeef5;
+  background: #f5f7fa;
   font-size: 14px;
+}
+
+.info-list {
+  padding: 0 14px;
 }
 
 .info-list .info-row {
   display: flex;
-  justify-content: space-between;
-  padding: 8px 0;
-  border-bottom: 1px solid #ebeef5;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid #f2f3f5;
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 .info-list .info-row:last-child {
@@ -733,24 +846,46 @@ export default {
 
 .info-list .info-row .label {
   color: #909399;
+  flex: 0 0 76px;
 }
 
 .info-list .info-row .value {
   color: #303133;
+  flex: 1;
+  text-align: left;
+  word-break: break-all;
 }
 
-.info-list .info-row.highlight .value {
-  color: #409eff;
+.empty-compare {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+  color: #909399;
+  font-size: 14px;
+}
+
+.opinion-text {
+  padding: 8px 0;
+  color: #303133;
+  font-size: 14px;
+  line-height: 1.7;
 }
 
 .avatar-box {
-  width: 80px;
-  height: 80px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
   overflow: hidden;
   margin: 0 auto;
-  border: 2px solid #ebeef5;
+  border: 2px solid #e4e7ed;
   cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.avatar-box:hover {
+  border-color: #409eff;
+  box-shadow: 0 0 0 3px #ecf5ff;
 }
 
 .avatar-box img {
@@ -774,15 +909,21 @@ export default {
 .cert-label {
   font-weight: 600;
   color: #303133;
+  font-size: 14px;
 }
 
 .cert-img {
   width: 100%;
-  height: 120px;
-  border-radius: 4px;
+  height: 140px;
   overflow: hidden;
   border: 1px solid #ebeef5;
+  background: #f5f7fa;
   cursor: pointer;
+}
+
+.cert-img:hover,
+.photo-img:hover {
+  border-color: #409eff;
 }
 
 .cert-img img {
@@ -793,7 +934,7 @@ export default {
 
 .cert-info {
   color: #909399;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .photo-list {
@@ -811,14 +952,15 @@ export default {
 .photo-label {
   font-weight: 600;
   color: #303133;
+  font-size: 14px;
 }
 
 .photo-img {
   width: 100%;
-  height: 140px;
-  border-radius: 4px;
+  height: 160px;
   overflow: hidden;
   border: 1px solid #ebeef5;
+  background: #f5f7fa;
   cursor: pointer;
 }
 
@@ -834,38 +976,39 @@ export default {
   justify-content: center;
   width: 100%;
   height: 100%;
-  background: #f5f5f5;
+  background: #f5f7fa;
   color: #909399;
+  font-size: 14px;
 }
 
 .timeline {
-  padding-left: 16px;
-  border-left: 2px solid #dcdfe6;
+  padding-left: 6px;
 }
 
 .timeline-item {
   position: relative;
-  padding-left: 16px;
-  padding-bottom: 16px;
+  padding: 0 0 14px 22px;
+  border-left: 1px dashed #dcdfe6;
 }
 
 .timeline-item:last-child {
+  border-left-color: transparent;
   padding-bottom: 0;
 }
 
 .timeline-dot {
   position: absolute;
-  left: -6px;
-  top: 4px;
-  width: 10px;
-  height: 10px;
+  left: -5px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: #409eff;
   border: 2px solid #fff;
 }
 
 .timeline-dot.success {
-  background: #67c23a;
+  background: #52c41a;
 }
 
 .timeline-dot.danger {
@@ -876,79 +1019,80 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  padding: 0 0 2px;
+  font-size: 14px;
 }
 
 .timeline-content .time {
   color: #909399;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .timeline-content .desc {
   color: #303133;
 }
 
-.timeline-content .desc.success {
-  color: #67c23a;
-}
-
-.timeline-content .desc.danger {
-  color: #f56c6c;
-}
-
 .action-bar {
-  margin-top: 20px;
-  padding-top: 14px;
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  margin: 16px -24px 0;
+  padding: 12px 24px;
+  background: #fff;
   border-top: 1px solid #ebeef5;
   display: flex;
   justify-content: flex-end;
   gap: 10px;
 }
 
+.audit-action-btn {
+  min-width: 88px;
+}
+
 .reject-content {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
-}
-
-.panel-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #303133;
-  margin-bottom: 14px;
-}
-
-.panel-content {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
+  border: 1px solid #ebeef5;
 }
 
 .reject-section {
-  background: #fafafa;
-  border-radius: 4px;
-  padding: 12px;
+  background: #fff;
+  padding: 10px 14px;
+  border-bottom: 1px solid #ebeef5;
+  border-right: 1px solid #ebeef5;
 }
 
 .section-label {
   font-weight: 600;
   color: #303133;
-  margin-bottom: 10px;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.risk-item .el-checkbox__label {
+  font-size: 14px;
 }
 
 .risk-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
 .risk-item {
-  padding: 8px;
+  padding: 6px 8px;
   background: #fff;
-  border-radius: 4px;
+  border: 1px solid transparent;
+  border-radius: 0;
+}
+
+.risk-item:hover {
+  border-color: #b3d8ff;
 }
 
 .risk-item.active {
-  border: 1px solid #409eff;
+  border-color: #409eff;
+  background: #ecf5ff;
 }
 
 .reason-input {

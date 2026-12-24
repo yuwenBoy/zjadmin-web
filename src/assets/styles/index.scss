@@ -362,3 +362,19 @@ aside {
 .text-warning{
   color:$color-warning;
 }
+
+/* 全局请求 loading 文案样式 */
+.global-ajax-loading.el-loading-mask {
+  .el-loading-text {
+    font-size: 18px !important;
+    color: #333 !important;
+    margin-top: 12px;
+    font-weight: 500;
+  }
+  .el-loading-spinner {
+    .el-icon-loading {
+      font-size: 26px !important;
+      color: #409eff;
+    }
+  }
+}

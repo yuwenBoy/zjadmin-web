@@ -23,6 +23,11 @@ router.beforeEach((to, from, next) => {
     NProgress.done()
     return next(getToken() ? '/' : HOME_LOGIN)
   }
+  // 免登录白名单页面（如商家入驻申请）直接放行，不拉取用户信息和菜单，避免残留过期 token 触发 401
+  if (whiteList.indexOf(to.path) !== -1) {
+    NProgress.done()
+    return next()
+  }
   if (getToken()) {
     
     // 已登录且要跳转的页面是登录页

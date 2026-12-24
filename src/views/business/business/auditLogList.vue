@@ -2,12 +2,35 @@
   <div class="app-container">
     <div class="head-container">
       <div class="content-box box-shadow">
+        <!-- 批量操作栏 -->
+        <div class="batch-toolbar">
+          <el-button
+            type="primary"
+            icon="el-icon-check"
+            :disabled="crud.selections.length === 0"
+            class="batch-btn success"
+            @click="handleBatchPass"
+          >
+            批量通过
+          </el-button>
+          <el-button
+            type="danger"
+            icon="el-icon-close"
+            :disabled="crud.selections.length === 0"
+            class="batch-btn danger"
+            @click="handleBatchReject"
+          >
+            批量驳回
+          </el-button>
+        </div>
+
         <!-- 搜索区域 -->
         <div class="search-section" :class="{ 'is-expanded': isExpanded }">
           <el-form :model="crud.query" class="search-form">
             <div class="search-row">
-              <el-form-item label="目标类型" class="search-item inline-item">
-                <el-select v-model="crud.query.targetType" placeholder="请选择目标类型" class="search-select">
+              <div class="search-field">
+                <span class="field-label">目标类型</span>
+                <el-select v-model="crud.query.targetType" size="mini" placeholder="请选择目标类型" class="search-select">
                   <el-option
                     v-for="item in [
                       { label: '商家入驻审核', value: 1 },
@@ -21,10 +44,12 @@
                     :value="item.value"
                   />
                 </el-select>
-              </el-form-item>
-              <el-form-item label="申请人" class="search-item inline-item">
+              </div>
+              <div class="search-field">
+                <span class="field-label">申请人</span>
                 <el-select
                   v-model="crud.query.applicantId"
+                  size="mini"
                   placeholder="请选择申请人"
                   class="search-select"
                 >
@@ -39,10 +64,12 @@
                     :value="item.value"
                   />
                 </el-select>
-              </el-form-item>
-              <el-form-item label="审核人" class="search-item inline-item">
+              </div>
+              <div class="search-field">
+                <span class="field-label">审核人</span>
                 <el-select
                   v-model="crud.query.operatorId"
+                  size="mini"
                   placeholder="请选择审核人"
                   class="search-select"
                 >
@@ -57,38 +84,67 @@
                     :value="item.value"
                   />
                 </el-select>
-              </el-form-item>
+              </div>
+              <div class="search-field keyword-field">
+                <span class="field-label">关键词</span>
+                <el-input
+                  v-model="crud.query.keyword"
+                  size="mini"
+                  placeholder="审核ID / 商家 / 门店 / 商品 / 申请人"
+                  clearable
+                  class="search-input"
+                  @keyup.enter.native="loadAuditList"
+                  @clear="loadAuditList"
+                />
+              </div>
               <div class="search-actions">
-                <OPTOperation />
-                <el-button class="filter-item expand-btn" size="mini" @click="toggleExpand">
+                <el-button
+                  size="mini"
+                  type="primary"
+                  icon="el-icon-search"
+                  class="search-submit"
+                  @click="loadAuditList"
+                >查询</el-button>
+                <el-button
+                  size="mini"
+                  class="search-text-btn"
+                  native-type="button"
+                  icon="el-icon-refresh-left"
+                  @click="resetSearch"
+                >重置</el-button>
+                <el-button class="search-text-btn expand-btn" size="mini" @click="toggleExpand">
                   {{ isExpanded ? '收起' : '展开' }}
                   <i :class="isExpanded ? 'el-icon-arrow-up' : 'el-icon-arrow-down'"></i>
                 </el-button>
               </div>
             </div>
             <div class="search-row search-row-second">
-              <el-form-item label="提交时间" class="search-item inline-item">
+              <div class="search-field date-field">
+                <span class="field-label">提交时间</span>
                 <el-date-picker
                   v-model="dateRange.createdAt"
                   type="daterange"
+                  size="mini"
                   range-separator="至"
                   start-placeholder="开始日期"
                   end-placeholder="结束日期"
                   class="search-date"
                   @change="handleDateChange('createdAt')"
                 />
-              </el-form-item>
-              <el-form-item label="审核时间" class="search-item inline-item">
+              </div>
+              <div class="search-field date-field">
+                <span class="field-label">审核时间</span>
                 <el-date-picker
                   v-model="dateRange.auditAt"
                   type="daterange"
+                  size="mini"
                   range-separator="至"
                   start-placeholder="开始日期"
                   end-placeholder="结束日期"
                   class="search-date"
                   @change="handleDateChange('auditAt')"
                 />
-              </el-form-item>
+              </div>
             </div>
           </el-form>
         </div>
@@ -109,24 +165,6 @@
               />
             </el-tabs>
           </div>
-          <div class="action-right">
-            <el-button
-              type="primary"
-              icon="el-icon-check"
-              :disabled="crud.selections.length === 0"
-              class="batch-btn success"
-            >
-              批量通过
-            </el-button>
-            <el-button
-              type="danger"
-              icon="el-icon-close"
-              :disabled="crud.selections.length === 0"
-              class="batch-btn danger"
-            >
-              批量驳回
-            </el-button>
-          </div>
         </div>
         <el-table
           v-if="refreshTable"
@@ -141,9 +179,10 @@
             width="55"
             align="center"
             :reserve-selection="true"
+            :selectable="canSelect"
           />
           <el-table-column prop="id" label="审核ID" align="center" width="80" />
-          <el-table-column label="目标类型" prop="targetType" align="center">
+          <el-table-column label="目标类型" prop="targetType" align="center" width="130">
             <template slot-scope="scope">
               <el-tag type="success" v-if="scope.row.targetType === 1"
                 >商家</el-tag
@@ -157,7 +196,7 @@
               >
             </template>
           </el-table-column>
-          <el-table-column label="目标对象" prop="targetId" align="center" width="120" :show-overflow-tooltip="true">
+          <el-table-column label="目标对象" prop="targetId" align="center" min-width="220" :show-overflow-tooltip="true">
             <template slot-scope="scope">
               <span v-if="scope.row.targetType === 1">商家</span>
               <span v-if="scope.row.targetType === 2">
@@ -173,63 +212,71 @@
             label="申请人"
             prop="applicant.cname"
             align="center"
+            width="90"
           />
+          <el-table-column
+            label="审核人"
+            prop="operator.cname"
+            align="center"
+            width="80"
+          >
+            <template slot-scope="scope">
+              {{ (scope.row.operator && scope.row.operator.cname) || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="审核状态"
+            prop="status"
+            align="center"
+            width="120"
+          >
+            <template slot-scope="scope">
+              <span class="status-pending" v-if="scope.row.status == 0"
+                >待审核</span
+              >
+              <span class="status-approved" v-else-if="scope.row.status == 1"
+                >审核通过</span
+              >
+              <el-tooltip
+                v-else-if="scope.row.status == 2"
+                :content="parseRejectReason(scope.row.reason)"
+                placement="top"
+                popper-class="reject-reason-tip"
+              >
+                <span class="status-rejected">
+                  已驳回 <i class="el-icon-info"></i>
+                </span>
+              </el-tooltip>
+              <span v-else>-</span>
+            </template>
+          </el-table-column>
           <el-table-column
             prop="createdAt"
             label="提交时间"
             width="180"
             align="center"
-          />
-          <el-table-column
-            label="审核状态"
-            prop="status"
-            align="center"
-            width="100"
           >
             <template slot-scope="scope">
-              <span style="color: #ff9800" v-if="scope.row.status == 0"
-                >待审核</span
-              >
-              <span style="color: #4caf50" v-if="scope.row.status == 1"
-                >审核通过</span
-              >
-              <span style="color: #f44336" v-if="scope.row.status == 2"
-                >已驳回</span
-              >
+              {{ formatDateTime(scope.row.createdAt) }}
             </template>
           </el-table-column>
-          <!-- 修正：审核人字段 -->
-          <el-table-column
-            label="审核人"
-            prop="operator.cname"
-            align="center"
-            width="100"
-          />
-          <!-- 修正：审核时间字段 + 格式化 -->
           <el-table-column
             prop="auditAt"
             label="审核时间"
             width="180"
             align="center"
-          />
-          <!-- 修正：驳回原因字段 -->
-          <el-table-column
-            label="驳回原因"
-            prop="reason"
-            align="center"
-            show-overflow-tooltip
-            width="180"
           >
             <template slot-scope="scope">
-              {{scope.row.status==1 ? scope.row.reason : parseRejectReason(scope.row.reason)}}
+              {{ formatDateTime(scope.row.auditAt) }}
             </template>
           </el-table-column>
-          <!-- 编辑与删除 -->
+          <!-- 操作 -->
           <el-table-column label="操作" width="100px" align="center">
             <template slot-scope="scope">
               <el-button
                 size="mini"
-                type="text"
+                class="detail-btn"
+                icon="el-icon-view"
                 @click="
                   $router.push({
                     name: 'auditLogDetail',
@@ -260,7 +307,7 @@
 </template>
 <script>
 import CRUD, { presenter, form } from "@crud/crud";
-import OPTOperation from "@crud/OPT.operation";
+import { auditPass, batchAuditReject } from "@/api/business/auditLog";
 const defaultForm = {
   id: null,
   name: "",
@@ -274,7 +321,6 @@ const defaultForm = {
 import tableHeightMixin from '@/layout/mixin/tableHeightMixin';
 
 export default {
-  components: { OPTOperation },
   cruds() {
     return CRUD({
       title: "",
@@ -333,6 +379,102 @@ export default {
     // 新增：Tab切换事件
     handleTabChange() {
       this.loadAuditList();
+    },
+
+    // 仅允许勾选待审核记录
+    canSelect(row) {
+      return row.status === 0;
+    },
+
+    // 时间格式化：空值或 1970 纪元时间统一显示 '-'
+    formatDateTime(value) {
+      if (!value) return '-';
+      const text = String(value);
+      if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text)) {
+        return text.startsWith('1970-01-01') ? '-' : text;
+      }
+      const date = new Date(text);
+      if (isNaN(date.getTime()) || date.getTime() <= 0) return '-';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    },
+
+    // 取出勾选的待审核记录ID
+    getSelectedPendingIds() {
+      const ids = this.crud.selections
+        .filter((row) => row.status === 0)
+        .map((row) => row.id);
+      if (ids.length === 0) {
+        this.$message.warning('请勾选待审核的记录');
+      }
+      return ids;
+    },
+
+    clearTableSelection() {
+      if (this.$refs.table) {
+        this.$refs.table.clearSelection();
+      }
+      this.crud.selections = [];
+    },
+
+    // 批量通过
+    async handleBatchPass() {
+      const auditIds = this.getSelectedPendingIds();
+      if (auditIds.length === 0) return;
+      try {
+        await this.$confirm(
+          `确定要通过选中的 ${auditIds.length} 条待审核记录吗？`,
+          '批量通过',
+          { confirmButtonText: '确定', cancelButtonText: '取消', type: 'warning' }
+        );
+        const res = await auditPass({ auditIds });
+        const result = res && res.result ? res.result : res;
+        if (result && result.success === false) {
+          this.$message.warning(result.message || '批量通过未全部成功');
+        } else {
+          this.$message.success((result && result.message) || '批量通过成功');
+        }
+        this.clearTableSelection();
+        this.loadAuditList();
+      } catch (error) {
+        if (error !== 'cancel') {
+          this.$message.error('批量通过失败：' + (error.message || ''));
+        }
+      }
+    },
+
+    // 批量驳回
+    async handleBatchReject() {
+      const auditIds = this.getSelectedPendingIds();
+      if (auditIds.length === 0) return;
+      try {
+        const { value } = await this.$prompt(
+          '请输入驳回原因（将应用到所有选中记录）',
+          '批量驳回',
+          {
+            confirmButtonText: '确定',
+            cancelButtonText: '取消',
+            inputType: 'textarea',
+            inputValidator: (val) => (!val || !val.trim() ? '请输入驳回原因' : true),
+          }
+        );
+        const res = await batchAuditReject({
+          auditIds,
+          rejectReason: value.trim(),
+        });
+        const result = res && res.result ? res.result : res;
+        if (result && result.success === false) {
+          this.$message.warning(result.message || '批量驳回未全部成功');
+        } else {
+          this.$message.success((result && result.message) || '批量驳回成功');
+        }
+        this.clearTableSelection();
+        this.loadAuditList();
+      } catch (error) {
+        if (error !== 'cancel') {
+          this.$message.error('批量驳回失败：' + (error.message || ''));
+        }
+      }
     },
 
     // 展开/收起搜索
@@ -424,39 +566,53 @@ export default {
       this.loadAuditList();
     },
   },
-  // 监听搜索框变化，支持回车搜索
-  watch: {
-    "crud.query.title": {
-      handler() {
-        this.loadAuditList();
-      },
-      immediate: false,
-    },
-  },
 };
 </script>
 
 <style scoped>
 .app-container {
-  min-height: 100vh;
-  background: #f0f2f5;
-  padding: 20px;
+  min-height: calc(100vh - 84px);
+  height: auto;
+  background: #f5f7fa;
+  padding: 0;
 }
 
+/* 覆盖全局撑满视口的高度规则，让列表区域贴合内容，并留出四周外边距 */
 .head-container {
-  max-width: 100%;
+  max-width: none;
+  height: auto;
+  display: block;
+  margin: 12px 16px 16px;
+}
+
+.head-container > .content-box {
+  height: auto;
+  display: block;
+  overflow: visible;
 }
 
 .content-box {
   background: #fff;
-  border-radius: 12px;
+  border: 1px solid #ebeef5;
+  border-radius: 0;
   overflow: hidden;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  box-shadow: none !important;
+}
+
+.content-box >>> .el-button,
+.content-box >>> .el-input__inner,
+.content-box >>> .el-range-editor {
+  border-radius: 0;
+}
+
+.head-container > .content-box > .el-table {
+  flex: none;
+  display: block;
 }
 
 /* 搜索区域 */
 .search-section {
-  padding: 16px 24px;
+  padding: 12px 16px;
   border-bottom: 1px solid #f0f0f0;
   background: #fff;
 }
@@ -464,14 +620,14 @@ export default {
 .search-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .search-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 8px 20px;
 }
 
 .search-row-second {
@@ -482,28 +638,59 @@ export default {
   display: flex;
 }
 
-.inline-item {
-  display: flex;
+.search-field {
+  display: inline-flex;
   align-items: center;
-  margin-bottom: 0 !important;
-}
-.search-actions {
-  display: flex;
   gap: 8px;
-  align-items: center;
-  margin-left: auto;
 }
 
-.expand-btn {
-  color: #ff6034;
-  border: none;
-  background: transparent;
+.field-label {
+  font-size: 13px;
+  color: #606266;
+  white-space: nowrap;
+}
+
+.search-field .el-input__inner {
   font-size: 13px;
 }
 
-.expand-btn:hover {
-  color: #ff7034;
-  background: #fff7e6;
+.search-select,
+.search-input {
+  width: 150px;
+}
+
+.keyword-field .search-input {
+  width: 190px;
+}
+
+.search-date {
+  width: 220px;
+}
+
+.search-actions {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.search-submit {
+  border-radius: 0;
+  padding: 7px 14px;
+}
+
+.search-text-btn {
+  color: #606266;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 0;
+}
+
+.search-text-btn:hover,
+.search-text-btn:focus {
+  color: #409eff;
+  background: transparent;
 }
 
 .expand-btn i {
@@ -511,23 +698,28 @@ export default {
   transition: transform 0.2s;
 }
 
+/* 批量操作栏 */
+.batch-toolbar {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #fff;
+  border-bottom: 1px solid #f0f0f0;
+}
+
 /* 操作区域 */
 .action-section {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 16px 24px;
+  padding: 12px 16px;
   background: #fff;
   border-bottom: 1px solid #f0f0f0;
 }
 
 .action-left {
   flex: 1;
-}
-
-.action-right {
-  display: flex;
-  gap: 12px;
 }
 
 .status-tabs >>> .el-tabs__header {
@@ -547,24 +739,24 @@ export default {
 }
 
 .status-tabs >>> .el-tabs__item:hover {
-  color: #ff6034;
+  color: #409eff;
 }
 
 .status-tabs >>> .el-tabs__item.is-active {
-  color: #ff6034;
+  color: #409eff;
   font-weight: 600;
 }
 
 .status-tabs >>> .el-tabs__active-bar {
-  background-color: #ff6034;
-  height: 3px;
-  border-radius: 2px;
+  background-color: #409eff;
+  height: 2px;
+  border-radius: 0;
 }
 
 .batch-btn {
   padding: 10px 20px;
   font-size: 13px;
-  border-radius: 6px;
+  border-radius: 0;
   border: none;
   cursor: pointer;
   transition: all 0.2s;
@@ -600,7 +792,7 @@ export default {
 /* 表格样式优化 */
 .el-table {
   --el-table-header-text-color: #595959;
-  --el-table-row-hover-bg-color: #fffbf8;
+  --el-table-row-hover-bg-color: #f5f9ff;
   font-size: 13px;
 }
 
@@ -626,7 +818,7 @@ export default {
 }
 
 .el-table >>> .el-table__row:hover > td {
-  background: #fffbf8 !important;
+  background: #f5f9ff !important;
 }
 
 .el-table >>> .el-table__row td {
@@ -635,7 +827,7 @@ export default {
 
 /* 表格标签样式优化 */
 .el-table >>> .el-tag {
-  border-radius: 4px;
+  border-radius: 0;
   padding: 0 8px;
   height: 24px;
   line-height: 22px;
@@ -655,16 +847,22 @@ export default {
 }
 
 /* 详情按钮样式 */
-.el-table >>> .el-button--text {
-  color: #ff6034;
-  font-size: 13px;
-  padding: 4px 8px;
-  border-radius: 4px;
+.el-table >>> .detail-btn {
+  height: 26px;
+  line-height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+  color: #409eff;
+  background: #ecf5ff;
+  border: 1px solid #b3d8ff;
+  border-radius: 0;
 }
 
-.el-table >>> .el-button--text:hover {
-  background: #fff7e6;
-  color: #ff7034;
+.el-table >>> .detail-btn:hover,
+.el-table >>> .detail-btn:focus {
+  color: #fff;
+  background: #409eff;
+  border-color: #409eff;
 }
 
 /* 分页容器样式 */
@@ -672,9 +870,9 @@ export default {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  padding: 20px 24px;
+  padding: 14px 16px;
   border-top: 1px solid #f0f0f0;
-  background: #fafafa;
+  background: #fff;
 }
 
 .pagination-container >>> .el-pagination {
@@ -691,12 +889,12 @@ export default {
 }
 
 .pagination-container >>> .el-pagination__sizes .el-input__inner {
-  border-radius: 6px;
+  border-radius: 0;
   border-color: #d9d9d9;
 }
 
 .pagination-container >>> .el-pager li {
-  border-radius: 6px;
+  border-radius: 0;
   margin: 0 2px;
   min-width: 32px;
   height: 32px;
@@ -704,12 +902,12 @@ export default {
 }
 
 .pagination-container >>> .el-pager li.active {
-  background-color: #ff6034;
+  background-color: #409eff;
   color: #fff;
 }
 
 .pagination-container >>> .el-pager li:hover:not(.active) {
-  color: #ff6034;
+  color: #409eff;
 }
 
 .pagination-container >>> .el-pagination__jump {
@@ -717,36 +915,71 @@ export default {
 }
 
 .pagination-container >>> .el-pagination__editor {
-  border-radius: 6px;
+  border-radius: 0;
+}
+
+.pagination-container >>> .btn-prev,
+.pagination-container >>> .btn-next {
+  border-radius: 0 !important;
 }
 
 /* 复选框样式 */
 .el-table >>> .el-checkbox__inner {
-  border-radius: 4px;
+  border-radius: 0;
 }
 
 .el-table >>> .el-checkbox__inner:hover {
-  border-color: #ff6034;
+  border-color: #409eff;
 }
 
 .el-table >>> .el-checkbox__input.is-checked .el-checkbox__inner {
-  background-color: #ff6034;
-  border-color: #ff6034;
+  background-color: #409eff;
+  border-color: #409eff;
 }
 
-/* 状态文字颜色 */
-.status-pending {
-  color: #faad14;
+/* 状态标签样式 */
+.status-pending,
+.status-approved,
+.status-rejected {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 0;
+  font-size: 12px;
   font-weight: 500;
+  line-height: 20px;
+  border: 1px solid transparent;
+}
+
+.status-pending {
+  color: #d48806;
+  background: #fff7e6;
+  border-color: #ffd591;
 }
 
 .status-approved {
-  color: #52c41a;
-  font-weight: 500;
+  color: #389e0d;
+  background: #f6ffed;
+  border-color: #b7eb8f;
 }
 
 .status-rejected {
-  color: #ff4d4f;
-  font-weight: 500;
+  color: #cf1322;
+  background: #fff2f0;
+  border-color: #ffccc7;
+  cursor: help;
+}
+
+.status-rejected i {
+  margin-left: 4px;
+  font-size: 12px;
+}
+</style>
+
+<style>
+.reject-reason-tip {
+  max-width: 320px;
+  white-space: normal;
+  line-height: 1.6;
+  font-size: 12px;
 }
 </style>

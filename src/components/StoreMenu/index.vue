@@ -51,30 +51,29 @@
             </div>
           </div>
         </div>
-        <!-- 今日营业状态（使用计算属性isTodayOpen） -->
-        <div class="flex now-store-status">
-           <span class="text-no-job" v-if="isTodayOpen" style="width:82%">
-                今日营业时间
-              <div style="color: #999; font-size: 12px" v-html="shopStatusClickDetail.flexibleServingTimeStrList.toString()"></div>
-           </span>
-           <span class="text-no-job" v-else>
-               今日不营业
-           </span>
-          <span class="edit" @click="$router.push({name:'info',query:{name:'second'} })">修改</span>
+        <!-- 营业时间展示 -->
+        <div class="now-store-status">
+          <div class="hours-info">
+            <div class="hours-title">{{ businessTimeLines.length ? '营业时间' : '今日不营业' }}</div>
+            <div v-if="businessTimeLines.length" class="hours-lines">
+              <div v-for="(line, index) in businessTimeLines" :key="index" class="hours-line">{{ line }}</div>
+            </div>
+          </div>
+          <span class="edit" @click.stop="goBusinessInfo('second')">修改</span>
         </div>
 
         <!-- 分割线 -->
         <div class="divider"></div>
 
         <!-- 预订单设置 -->
-        <div class="flex order-settiing">
+        <div class="order-settiing">
           <div class="item-content">
-            <div>{{ preOrderInfo.preOrderTitle || '预订单设置' }}</div>
-            <div style="color: #999; font-size: 12px">
+            <div class="order-settiing-title">{{ preOrderInfo.preOrderTitle || '预订单设置' }}</div>
+            <div class="order-settiing-desc">
               {{ preOrderInfo.preOrderContent || '提前0-1天预订，支持休息时预订'}}
             </div>
           </div>
-          <span class="edit" @click="$router.push({path:'info'})">修改</span>
+          <span class="edit" @click.stop="goOrderSetting">修改</span>
         </div>
 
         <!-- 操作按钮区 -->
@@ -162,9 +161,75 @@ export default {
       const today = new Date().getDay();
       const todayAdapt = today === 0 ? 7 : today;
       return this.shopStatusClickDetail.businessTimeWeeks.includes(todayAdapt);
+    },
+    // 营业时间格式化：去掉秒数，合并连续星期为「周一至周四 09:00-18:00」
+    businessTimeLines() {
+      const list = this.shopStatusClickDetail.flexibleServingTimeStrList;
+      if (!Array.isArray(list) || !list.length) return [];
+      const dayNumMap = {
+        '周一': 1, '周二': 2, '周三': 3, '周四': 4, '周五': 5, '周六': 6, '周日': 7
+      };
+      const dayLabelMap = {
+        1: '周一', 2: '周二', 3: '周三', 4: '周四', 5: '周五', 6: '周六', 7: '周日'
+      };
+      return list
+        .map((item) => {
+          const text = String(item || '')
+            .replace(/(\d{1,2}:\d{2}):\d{2}/g, '$1')
+            .replace(/\s+/g, ' ')
+            .trim();
+          const spaceIdx = text.indexOf(' ');
+          if (spaceIdx === -1) return text;
+          const dayPart = text.slice(0, spaceIdx);
+          const timePart = text.slice(spaceIdx + 1).trim();
+          const nums = dayPart
+            .split('、')
+            .map((s) => dayNumMap[s.trim()])
+            .filter(Boolean)
+            .sort((a, b) => a - b);
+          if (!nums.length) return text;
+          const isContinuous = nums.every((n, i) => i === 0 || n === nums[i - 1] + 1);
+          if (isContinuous && nums.length >= 3) {
+            return `${dayLabelMap[nums[0]]}至${dayLabelMap[nums[nums.length - 1]]} ${timePart}`;
+          }
+          return `${nums.map((n) => dayLabelMap[n]).join('、')} ${timePart}`;
+        })
+        .filter(Boolean);
     }
   },
   methods: {
+    // 从权限路由树按菜单标题解析完整路径（兼容嵌套菜单）
+    resolveMenuFullPath(title, fallbackPath) {
+      const joinPath = (base, child) =>
+        ('/' + String(base || '').replace(/^\/+|\/+$/g, '') + '/' + String(child || '').replace(/^\/+/, ''))
+          .replace(/\/+/g, '/')
+          .replace(/^\/$/, '/');
+      const walk = (routes, basePath) => {
+        for (const r of routes || []) {
+          const full = r.path && r.path.startsWith('/')
+            ? r.path
+            : joinPath(basePath, r.path);
+          if (r.meta && r.meta.title === title) return full;
+          const childFound = walk(r.children, full);
+          if (childFound) return childFound;
+        }
+        return '';
+      };
+      return walk(this.$store.getters.permission_routers || [], '') || fallbackPath;
+    },
+    // 跳转到门店信息-营业信息 tab，并关闭弹层
+    goBusinessInfo(tabName = 'second') {
+      this.isPopoverVisible = false;
+      const targetPath = this.resolveMenuFullPath('门店信息', '/store/info');
+      const query = { name: tabName, _t: Date.now() };
+      this.$router.push({ path: targetPath, query }).catch(() => {});
+    },
+    // 预订单/接单设置修改，跳订单设置页
+    goOrderSetting() {
+      this.isPopoverVisible = false;
+      const targetPath = this.resolveMenuFullPath('订单设置', '/setting');
+      this.$router.push({ path: targetPath }).catch(() => {});
+    },
     /**
      * 打开popover加载数据
      */
@@ -341,18 +406,48 @@ export default {
     }
   }
 
-  .now-store-status {
-    margin-top: 15px;
+  .edit {
+    color: #409eff;
+    font-weight: 400;
     font-size: 14px;
-    color: #333;
+    line-height: 22px;
+    cursor: pointer;
+    user-select: none;
+    flex-shrink: 0;
+
+    &:hover {
+      color: #66b1ff;
+    }
+  }
+
+  .now-store-status {
+    margin-top: 16px;
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    
-    .edit {
-      color: #1a71ff;
-      font-weight: 400;
-      cursor: pointer;
+    align-items: flex-start;
+    gap: 12px;
+
+    .hours-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .hours-title {
+      font-size: 14px;
+      color: #333;
+      font-weight: 500;
+      line-height: 22px;
+    }
+
+    .hours-lines {
+      margin-top: 6px;
+    }
+
+    .hours-line {
+      font-size: 12px;
+      color: #666;
+      line-height: 1.8;
+      white-space: nowrap;
     }
   }
 
@@ -360,7 +455,7 @@ export default {
     height: 1px;
     width: 100%;
     vertical-align: middle;
-    background-color: #dcdfe6;
+    background-color: #ebeef5;
     margin: 12px 0;
   }
 
@@ -370,15 +465,23 @@ export default {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    
+    gap: 12px;
+
     .item-content {
-      flex-flow: column;
+      flex: 1;
+      min-width: 0;
     }
-    
-    .edit {
-      color: #1a71ff;
-      font-weight: 400;
-      cursor: pointer;
+
+    .order-settiing-title {
+      font-weight: 500;
+      line-height: 22px;
+    }
+
+    .order-settiing-desc {
+      margin-top: 4px;
+      color: #999;
+      font-size: 12px;
+      line-height: 1.6;
     }
   }
 

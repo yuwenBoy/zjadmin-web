@@ -43,8 +43,8 @@
             </div>
             <div class="operation" v-if="!isEditingPhone" @click="startEditPhone">修改</div>
             <div v-else class="operation-group">
-              <span class="operation confirm" @click="savePhone">保存</span>
-              <span class="operation cancel" @click="cancelEditPhone">取消</span>
+              <el-link type="primary" :underline="false" :disabled="savingPhone" @click="savePhone">{{ savingPhone ? '保存中...' : '保存' }}</el-link>
+              <el-link :underline="false" class="cancel-link" :disabled="savingPhone" @click="cancelEditPhone">取消</el-link>
             </div>
           </div>
           <div class="storeWapper">
@@ -116,14 +116,11 @@
             <div class="storeWapper-Item">
               <div class="text">营业时间</div>
               <div
-                class="describe"
+                class="describe business-time-summary"
                 v-if="!isEditBusinessTime"
-                v-html="
-                  flexibleServingTimeStrList
-                    .toString()
-                    .replaceAll(',', ',<br />') || '未设置'
-                "
-              ></div>
+              >
+                {{ businessTimeSummaryText || "未设置" }}
+              </div>
               <div v-else>
                 <el-form
                   ref="form"
@@ -226,36 +223,56 @@
               修改
             </div>
           </div>
-          <div class="storeWapper">
+          <div class="storeWapper text-edit-row" :class="{ 'is-editing': isEditingNotice }">
             <div class="storeWapper-Item">
               <div class="text">门店公告</div>
               <div class="describe">
-                <template v-if="!isEditingNotice">{{ storeNotice || '未设置' }}</template>
+                <template v-if="!isEditingNotice">
+                  <span class="pre-wrap-text">{{ storeNotice || '未设置' }}</span>
+                </template>
                 <template v-else>
-                  <el-textarea v-model="editNotice" rows="3" class="edit-textarea" />
+                  <el-input
+                    v-model="editNotice"
+                    type="textarea"
+                    :rows="3"
+                    maxlength="200"
+                    show-word-limit
+                    placeholder="请输入门店公告，将展示在客户端门店详情页"
+                    class="store-desc-textarea"
+                  />
                 </template>
               </div>
             </div>
             <div class="operation" v-if="!isEditingNotice" @click="startEditNotice">修改</div>
             <div v-else class="operation-group">
-              <span class="operation confirm" @click="saveNotice">保存</span>
-              <span class="operation cancel" @click="cancelEditNotice">取消</span>
+              <el-link type="primary" :underline="false" :disabled="savingNotice" @click="saveNotice">{{ savingNotice ? '保存中...' : '保存' }}</el-link>
+              <el-link :underline="false" class="cancel-link" :disabled="savingNotice" @click="cancelEditNotice">取消</el-link>
             </div>
           </div>
-          <div class="storeWapper">
+          <div class="storeWapper text-edit-row" :class="{ 'is-editing': isEditingIntro }">
             <div class="storeWapper-Item">
               <div class="text">门店简介</div>
               <div class="describe">
-                <template v-if="!isEditingIntro">{{ storeIntro || '未设置' }}</template>
+                <template v-if="!isEditingIntro">
+                  <span class="pre-wrap-text">{{ storeIntro || '未设置' }}</span>
+                </template>
                 <template v-else>
-                  <el-textarea v-model="editIntro" rows="3" class="edit-textarea" />
+                  <el-input
+                    v-model="editIntro"
+                    type="textarea"
+                    :rows="3"
+                    maxlength="200"
+                    show-word-limit
+                    placeholder="请输入门店简介，将展示在客户端门店详情页"
+                    class="store-desc-textarea"
+                  />
                 </template>
               </div>
             </div>
             <div class="operation" v-if="!isEditingIntro" @click="startEditIntro">修改</div>
             <div v-else class="operation-group">
-              <span class="operation confirm" @click="saveIntro">保存</span>
-              <span class="operation cancel" @click="cancelEditIntro">取消</span>
+              <el-link type="primary" :underline="false" :disabled="savingIntro" @click="saveIntro">{{ savingIntro ? '保存中...' : '保存' }}</el-link>
+              <el-link :underline="false" class="cancel-link" :disabled="savingIntro" @click="cancelEditIntro">取消</el-link>
             </div>
           </div>
         </div>
@@ -380,20 +397,27 @@
     </el-form>
     <div slot="footer">
       <el-button @click="showPhotoUpload = false">取消</el-button>
-      <el-button type="primary" @click="submitPhotos">确认上传</el-button>
+      <el-button type="primary" :loading="uploadingPhotos" @click="submitPhotos">确认上传</el-button>
     </div>
   </el-dialog>
 
   <!-- 申请解除合作弹窗 -->
-  <el-dialog title="申请解除合作" :visible.sync="showTerminateDialog" width="400px">
+  <el-dialog title="申请解除合作" :visible.sync="showTerminateDialog" width="480px">
     <el-form>
-      <el-form-item label="解除原因">
-        <el-textarea v-model="terminateReason" rows="4" placeholder="请输入解除合作的原因"></el-textarea>
+      <el-form-item label="解除原因" label-width="80px">
+        <el-input
+          v-model="terminateReason"
+          type="textarea"
+          :rows="4"
+          maxlength="200"
+          show-word-limit
+          placeholder="请输入解除合作的原因"
+        ></el-input>
       </el-form-item>
     </el-form>
     <div slot="footer">
-      <el-button @click="showTerminateDialog = false">取消</el-button>
-      <el-button type="danger" @click="submitTerminate">确认申请</el-button>
+      <el-button :disabled="submittingTerminate" @click="showTerminateDialog = false">取消</el-button>
+      <el-button type="danger" :loading="submittingTerminate" @click="submitTerminate">确认申请</el-button>
     </div>
   </el-dialog>
   </div>
@@ -403,6 +427,12 @@ import {
   updateShopServingTime,
   queryShopServingTime,
   detail,
+  edit as editStore,
+  updateStoreNotice,
+  updateStoreIntro,
+  uploadStorePhotos,
+  applyTerminateStore,
+  getStoreRegulateRecords,
 } from "@/api/business/store";
 export default {
   data() {
@@ -433,18 +463,22 @@ export default {
       // 电话编辑
       isEditingPhone: false,
       editPhone: "",
+      savingPhone: false,
       // 公告编辑
       isEditingNotice: false,
       editNotice: "",
       storeNotice: "",
+      savingNotice: false,
       // 简介编辑
       isEditingIntro: false,
       editIntro: "",
       storeIntro: "",
+      savingIntro: false,
       // 门店照片
       storePhotos: [],
       showPhotoUpload: false,
       uploadPhotosData: "",
+      uploadingPhotos: false,
       // 资质信息
       licenseInfo: null,
       permitInfo: null,
@@ -466,17 +500,91 @@ export default {
       // 解除合作
       showTerminateDialog: false,
       terminateReason: "",
+      submittingTerminate: false,
     };
   },
   mounted() {
-    this.requestStore = this.$store.state.user.user.business.store.find(
-      (t) => t.isDefault == 1
-    );
+    const business = this.$store.state.user.user.business || {};
+    const storeList = business.store || [];
+    this.requestStore =
+      storeList.find((t) => t.isDefault == 1) || storeList[0] || {};
     this.activeName = this.$route.query.name || "first";
     if (this.activeName === "second") {
       this.queryShopServingTime();
     }
     this.loadStoreDetail();
+    this.loadCertInfo();
+  },
+  watch: {
+    "$route.query": {
+      handler(query) {
+        const tab = (query && query.name) || "first";
+        if (tab !== this.activeName) {
+          this.activeName = tab;
+          if (tab === "second") {
+            this.queryShopServingTime();
+          }
+        }
+      },
+    },
+  },
+  computed: {
+    // 将相同营业时间的连续星期合并为「周一至周五 09:00-22:00」形式
+    businessTimeSummaryLines() {
+      const dayLabels = {
+        1: "周一",
+        2: "周二",
+        3: "周三",
+        4: "周四",
+        5: "周五",
+        6: "周六",
+        7: "周日",
+      };
+      const slotsByDay = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
+      const list = this.form.normalServingTimeList || [];
+      list.forEach((group) => {
+        const slots = [];
+        (group.buinessHours || []).forEach((h) => {
+          const st = String(h.startTime || "").slice(0, 5);
+          const et = String(h.endTime || "").slice(0, 5);
+          if (st && et) slots.push(`${st}-${et}`);
+        });
+        if (!slots.length) return;
+        (group.weeks || []).forEach((w) => {
+          const num = Number(w);
+          const d = num === 0 ? 7 : num;
+          if (d >= 1 && d <= 7) {
+            slotsByDay[d] = slotsByDay[d].concat(slots);
+          }
+        });
+      });
+      const keyByDay = {};
+      for (let d = 1; d <= 7; d++) {
+        const unique = Array.from(new Set(slotsByDay[d])).sort();
+        if (unique.length) keyByDay[d] = unique.join("、");
+      }
+      const lines = [];
+      let d = 1;
+      while (d <= 7) {
+        const key = keyByDay[d];
+        if (!key) {
+          d++;
+          continue;
+        }
+        let end = d;
+        while (end + 1 <= 7 && keyByDay[end + 1] === key) {
+          end++;
+        }
+        const rangeText =
+          d === end ? dayLabels[d] : `${dayLabels[d]}至${dayLabels[end]}`;
+        lines.push(`${rangeText} ${key}`);
+        d = end + 1;
+      }
+      return lines;
+    },
+    businessTimeSummaryText() {
+      return this.businessTimeSummaryLines.join("，");
+    },
   },
   methods: {
     handleClick(tab, event) {
@@ -492,14 +600,78 @@ export default {
     },
     async loadStoreDetail() {
       if (this.requestStore && this.requestStore.id) {
-        const res = await detail({ storeId: this.requestStore.id });
-        if (res.success && res.result) {
-          this.storeNotice = res.result.notice || "";
-          this.storeIntro = res.result.intro || "";
-          this.storePhotos = res.result.photos || [];
-          this.licenseInfo = res.result.licenseInfo;
-          this.permitInfo = res.result.permitInfo;
+        try {
+          const res = await detail({ storeId: this.requestStore.id });
+          if (res.success && res.result) {
+            const result = res.result;
+            const store = result.store || result;
+            this.storeNotice = store.notice || "";
+            this.storeIntro = store.remark || store.intro || "";
+            this.storePhotos = Array.isArray(result.photos)
+              ? result.photos
+              : (store.envPhoto || "")
+                  .split(",")
+                  .map((t) => t.trim())
+                  .filter(Boolean);
+            if (store.contactInfo !== undefined) {
+              this.$set(this.requestStore, "contactInfo", store.contactInfo);
+            }
+            this.applyCertResult(result);
+          }
+        } catch (e) {
+          // 错误提示由请求拦截器统一处理
         }
+      }
+    },
+    formatDateTime(val) {
+      if (!val) return "";
+      const date = new Date(val);
+      if (isNaN(date.getTime())) return String(val);
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+        date.getDate()
+      )} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(
+        date.getSeconds()
+      )}`;
+    },
+    applyCertResult(result) {
+      if (!result) return;
+      const afterData = result.afterData || {};
+      if (result.licenseInfo || afterData.licenseInfo) {
+        this.licenseInfo = result.licenseInfo || afterData.licenseInfo;
+      }
+      if (result.permitInfo || afterData.permitInfo) {
+        this.permitInfo = result.permitInfo || afterData.permitInfo;
+      }
+      if (result.certStatus !== undefined || result.status !== undefined) {
+        const status =
+          result.certStatus !== undefined ? result.certStatus : result.status;
+        this.certStatus = Number(status) || 0;
+      }
+      const auditTime =
+        result.certAuditTime || result.auditAt || result.updatedAt || "";
+      this.certAuditTime = this.formatDateTime(auditTime);
+      let reason =
+        result.certAuditReason !== undefined
+          ? result.certAuditReason
+          : result.reason;
+      if (typeof reason === "string" && /^[\[{]/.test(reason.trim())) {
+        try {
+          reason = JSON.parse(reason);
+        } catch (e) {
+          // 非 JSON 字符串时按原文展示
+        }
+      }
+      if (reason === null || reason === undefined || reason === "" || reason === "门店通过审核") {
+        this.certAudit意见 = "";
+      } else if (Array.isArray(reason)) {
+        this.certAudit意见 = reason
+          .map((item) => (typeof item === "string" ? item : item && (item.message || item.reason) ? item.message || item.reason : JSON.stringify(item)))
+          .join("；");
+      } else if (typeof reason === "object") {
+        this.certAudit意见 = Object.values(reason).join("；");
+      } else {
+        this.certAudit意见 = String(reason);
       }
     },
     modifyAvatarEdit() {
@@ -534,27 +706,44 @@ export default {
       this.isEditingPhone = true;
     },
     async savePhone() {
-      if (!this.editPhone.trim()) {
-        this.$msg.alert("请输入门店电话");
+      if (this.savingPhone) return;
+      const phone = (this.editPhone || "").trim();
+      if (!phone) {
+        this.$msg.alert("请输入门店电话", "warning");
         return;
       }
-      const res = await this.$request({
-        url: "/store/edit",
-        method: "post",
-        data: {
+      if (phone.length > 50) {
+        this.$msg.alert("门店电话不能超过50个字符", "warning");
+        return;
+      }
+      if (!this.requestStore || !this.requestStore.id) {
+        this.$msg.alert("未获取到门店信息，请刷新重试", "warning");
+        return;
+      }
+      this.savingPhone = true;
+      try {
+        const res = await editStore({
           id: this.requestStore.id,
-          contactInfo: this.editPhone,
-        },
-      });
-      if (res.success) {
-        this.$msg.alert("修改成功");
-        this.requestStore.contactInfo = this.editPhone;
-        this.isEditingPhone = false;
+          contactInfo: phone,
+        });
+        if (res && (res.success || res.code === 0)) {
+          this.$msg.success("保存成功");
+          this.$set(this.requestStore, "contactInfo", phone);
+          this.isEditingPhone = false;
+        } else if (res && res.message) {
+          this.$msg.error(res.message);
+        }
+      } catch (e) {
+        if (!e || !e.response || !e.response.data || !e.response.data.message) {
+          this.$msg.error("电话保存失败，请稍后重试");
+        }
+      } finally {
+        this.savingPhone = false;
       }
     },
     cancelEditPhone() {
       this.isEditingPhone = false;
-      this.editPhone = "";
+      this.editPhone = this.requestStore.contactInfo || "";
     },
     // 公告编辑
     startEditNotice() {
@@ -562,23 +751,43 @@ export default {
       this.isEditingNotice = true;
     },
     async saveNotice() {
-      const res = await this.$request({
-        url: "/store/updateNotice",
-        method: "post",
-        data: {
+      if (this.savingNotice) return;
+      const notice = (this.editNotice || "").trim();
+      if (notice.length > 200) {
+        this.$msg.alert("门店公告不能超过200字", "warning");
+        return;
+      }
+      if (!this.requestStore || !this.requestStore.id) {
+        this.$msg.alert("未获取到门店信息，请刷新重试", "warning");
+        return;
+      }
+      this.savingNotice = true;
+      try {
+        const res = await updateStoreNotice({
           storeId: this.requestStore.id,
-          notice: this.editNotice,
-        },
-      });
-      if (res.success) {
-        this.$msg.alert("保存成功");
-        this.storeNotice = this.editNotice;
-        this.isEditingNotice = false;
+          notice,
+        });
+        if (res && (res.success || res.code === 0)) {
+          this.storeNotice = notice;
+          this.editNotice = notice;
+          this.$set(this.requestStore, "notice", notice);
+          this.isEditingNotice = false;
+          this.$msg.success("保存成功");
+        } else {
+          this.$msg.error((res && res.message) || "公告保存失败");
+        }
+      } catch (e) {
+        // HTTP 错误优先由响应拦截器提示；无 response 的异常（断网/跨域等）在此兜底提示
+        if (!e || !e.response || !e.response.data || !e.response.data.message) {
+          this.$msg.error("公告保存失败，请稍后重试");
+        }
+      } finally {
+        this.savingNotice = false;
       }
     },
     cancelEditNotice() {
       this.isEditingNotice = false;
-      this.editNotice = "";
+      this.editNotice = this.storeNotice || "";
     },
     // 简介编辑
     startEditIntro() {
@@ -586,46 +795,89 @@ export default {
       this.isEditingIntro = true;
     },
     async saveIntro() {
-      const res = await this.$request({
-        url: "/store/updateIntro",
-        method: "post",
-        data: {
+      if (this.savingIntro) return;
+      const intro = (this.editIntro || "").trim();
+      if (intro.length > 200) {
+        this.$msg.alert("门店简介不能超过200字", "warning");
+        return;
+      }
+      if (!this.requestStore || !this.requestStore.id) {
+        this.$msg.alert("未获取到门店信息，请刷新重试", "warning");
+        return;
+      }
+      this.savingIntro = true;
+      try {
+        const res = await updateStoreIntro({
           storeId: this.requestStore.id,
-          intro: this.editIntro,
-        },
-      });
-      if (res.success) {
-        this.$msg.alert("保存成功");
-        this.storeIntro = this.editIntro;
-        this.isEditingIntro = false;
+          intro,
+        });
+        if (res && (res.success || res.code === 0)) {
+          this.storeIntro = intro;
+          this.editIntro = intro;
+          this.$set(this.requestStore, "remark", intro);
+          this.isEditingIntro = false;
+          this.$msg.success("保存成功");
+        } else {
+          this.$msg.error((res && res.message) || "简介保存失败");
+        }
+      } catch (e) {
+        if (!e || !e.response || !e.response.data || !e.response.data.message) {
+          this.$msg.error("简介保存失败，请稍后重试");
+        }
+      } finally {
+        this.savingIntro = false;
       }
     },
     cancelEditIntro() {
       this.isEditingIntro = false;
-      this.editIntro = "";
+      this.editIntro = this.storeIntro || "";
     },
     // 照片上传
     uploadPhotos() {
+      this.uploadPhotosData = "";
       this.showPhotoUpload = true;
     },
     async submitPhotos() {
-      if (!this.uploadPhotosData) {
-        this.$msg.alert("请选择照片");
+      if (this.uploadingPhotos) return;
+      const photos = (
+        Array.isArray(this.uploadPhotosData)
+          ? this.uploadPhotosData
+          : String(this.uploadPhotosData || "").split(",")
+      )
+        .map((t) => (t || "").trim())
+        .filter(Boolean);
+      if (!photos.length) {
+        this.$msg.alert("请选择照片", "warning");
         return;
       }
-      const res = await this.$request({
-        url: "/store/uploadPhotos",
-        method: "post",
-        data: {
+      if (!this.requestStore || !this.requestStore.id) {
+        this.$msg.alert("未获取到门店信息，请刷新重试", "warning");
+        return;
+      }
+      this.uploadingPhotos = true;
+      try {
+        const res = await uploadStorePhotos({
           storeId: this.requestStore.id,
-          photos: this.uploadPhotosData,
-        },
-      });
-      if (res.success) {
-        this.$msg.alert("上传成功");
-        this.storePhotos = [...this.storePhotos, this.uploadPhotosData];
-        this.showPhotoUpload = false;
-        this.uploadPhotosData = "";
+          photos,
+        });
+        if (res && (res.success || res.code === 0)) {
+          this.$msg.success("上传成功");
+          const merged = [...this.storePhotos];
+          photos.forEach((url) => {
+            if (!merged.includes(url)) merged.push(url);
+          });
+          this.storePhotos = merged;
+          this.showPhotoUpload = false;
+          this.uploadPhotosData = "";
+        } else {
+          this.$msg.error((res && res.message) || "照片上传失败");
+        }
+      } catch (e) {
+        if (!e || !e.response || !e.response.data || !e.response.data.message) {
+          this.$msg.error("照片上传失败，请稍后重试");
+        }
+      } finally {
+        this.uploadingPhotos = false;
       }
     },
     // 二维码下载
@@ -644,22 +896,35 @@ export default {
       this.showTerminateDialog = true;
     },
     async submitTerminate() {
-      if (!this.terminateReason.trim()) {
-        this.$msg.alert("请输入解除原因");
+      if (this.submittingTerminate) return;
+      const reason = (this.terminateReason || "").trim();
+      if (!reason) {
+        this.$msg.alert("请输入解除原因", "warning");
         return;
       }
-      const res = await this.$request({
-        url: "/store/applyTerminate",
-        method: "post",
-        data: {
+      if (!this.requestStore || !this.requestStore.id) {
+        this.$msg.alert("未获取到门店信息，请刷新重试", "warning");
+        return;
+      }
+      this.submittingTerminate = true;
+      try {
+        const res = await applyTerminateStore({
           storeId: this.requestStore.id,
-          reason: this.terminateReason,
-        },
-      });
-      if (res.success) {
-        this.$msg.alert("申请已提交");
-        this.showTerminateDialog = false;
-        this.terminateReason = "";
+          reason,
+        });
+        if (res && (res.success || res.code === 0)) {
+          this.$msg.success("申请已提交，请等待平台审核");
+          this.showTerminateDialog = false;
+          this.terminateReason = "";
+        } else {
+          this.$msg.error((res && res.message) || "提交失败");
+        }
+      } catch (e) {
+        if (!e || !e.response || !e.response.data || !e.response.data.message) {
+          this.$msg.error("提交失败，请稍后重试");
+        }
+      } finally {
+        this.submittingTerminate = false;
       }
     },
     // 资质信息
@@ -689,25 +954,28 @@ export default {
     },
     async loadCertInfo() {
       if (this.requestStore && this.requestStore.id) {
-        const res = await detail({ storeId: this.requestStore.id });
-        if (res.success && res.result) {
-          this.licenseInfo = res.result.licenseInfo;
-          this.permitInfo = res.result.permitInfo;
-          this.certStatus = res.result.certStatus || 0;
-          this.certAuditTime = res.result.certAuditTime;
-          this.certAudit意见 = res.result.certAudit意见;
+        try {
+          const res = await detail({ storeId: this.requestStore.id });
+          if (res.success && res.result) {
+            this.applyCertResult(res.result);
+          }
+        } catch (e) {
+          // 错误提示由请求拦截器统一处理
         }
       }
     },
     // 调控记录
     async loadRegulateRecords() {
-      const res = await this.$request({
-        url: "/store/getRegulateRecords",
-        method: "get",
-        params: { storeId: this.requestStore.id },
-      });
-      if (res.success) {
-        this.regulateRecords = res.result || [];
+      if (!this.requestStore || !this.requestStore.id) return;
+      try {
+        const res = await getStoreRegulateRecords({
+          storeId: this.requestStore.id,
+        });
+        if (res && (res.success || res.code === 0)) {
+          this.regulateRecords = res.result || [];
+        }
+      } catch (e) {
+        // 错误提示由请求拦截器统一处理
       }
     },
     getRecordTypeName(type) {
@@ -739,14 +1007,16 @@ export default {
       this.isEditBusinessTime = true;
     },
     async queryShopServingTime() {
-      const response = await queryShopServingTime();
-      if (
-        response.result.flexibleServingTimeStrList.length > 0 &&
-        response.result.normalServingTimeList.length > 0
-      ) {
-        this.flexibleServingTimeStrList =
-          response.result.flexibleServingTimeStrList;
-        this.form.normalServingTimeList = response.result.normalServingTimeList;
+      try {
+        const response = await queryShopServingTime({ storeId: this.requestStore.id });
+        const result = (response && response.result) || {};
+        const normalList = result.normalServingTimeList || [];
+        this.flexibleServingTimeStrList = result.flexibleServingTimeStrList || [];
+        this.form.normalServingTimeList = normalList.length
+          ? normalList
+          : [{ weeks: [], buinessHours: [{ startTime: "", endTime: "" }] }];
+      } catch (e) {
+        // 错误提示由请求拦截器统一处理
       }
       this.isEditBusinessTime = false;
     },
@@ -855,23 +1125,97 @@ export default {
   }
   .operation-group {
     display: flex;
-    gap: 10px;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    gap: 16px;
+    padding: 0 4px;
+    .el-link {
+      margin-right: 0;
+      font-size: 14px !important;
+    }
+    .cancel-link.el-link {
+      color: #606266 !important;
+      &:hover {
+        color: #409eff !important;
+      }
+    }
+    .el-button + .el-button {
+      margin-left: 0;
+    }
   }
   .operation.confirm {
-    color: #52c41a;
+    color: #1989fa;
   }
   .operation.cancel {
-    color: #999;
+    color: #909399;
   }
   .operation:hover {
     opacity: 0.8;
   }
-  .edit-input {
-    width: 200px;
+  .text-edit-row {
+    .storeWapper-Item {
+      flex: 1;
+      min-width: 0;
+    }
   }
-  .edit-textarea {
+  .text-edit-row.is-editing {
+    align-items: flex-start;
+    .storeWapper-Item {
+      align-items: flex-start;
+      width: 100%;
+      .text {
+        line-height: 32px;
+        flex-shrink: 0;
+      }
+      .describe {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+        padding: 4px 16px 0 10px;
+      }
+    }
+    .operation-group {
+      flex-shrink: 0;
+      padding-top: 8px;
+    }
+  }
+  .pre-wrap-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .business-time-summary {
+    line-height: 1.8;
+    color: #333;
+  }
+  .edit-input {
+    width: 360px;
+    max-width: 100%;
+  }
+  .store-desc-textarea {
+    display: block;
     width: 100%;
-    max-width: 400px;
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    box-sizing: border-box;
+    .el-textarea__inner {
+      display: block;
+      width: 100%;
+      font-size: 14px;
+      line-height: 1.6;
+      padding: 10px 12px 26px 12px;
+      border: 1px solid #dcdfe6;
+      border-radius: 4px;
+      box-shadow: none;
+      outline: none;
+    }
+    .el-textarea__inner:focus {
+      border-color: #409eff;
+    }
   }
   .cert-section {
     margin-bottom: 30px;

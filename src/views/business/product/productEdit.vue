@@ -1,7 +1,15 @@
 <template>
 <div ref="container" style="height:calc(100vh - 150px);overflow-y:auto;overflow-x:hidden;box-sizing: border-box;">
    <div class="container-form" style="box-sizing:border-box;width:73%;margin-left:15px;">
-       <el-page-header class="cusomter-header" @back="$router.replace('index')" :content="form.id>0 ? '编辑商品':'手动录菜'"></el-page-header>
+       <el-page-header class="cusomter-header" @back="$router.replace('index')" :content="pageHeaderTitle"></el-page-header>
+       <el-alert
+           v-if="isCopyMode"
+           class="copy-mode-alert"
+           type="info"
+           title="已复制商品信息，完善图片、名称后可发布上架"
+           :closable="false"
+           show-icon
+       ></el-alert>
         <div ref="stickyTabs" class="sticky-tabs">
                 <!-- Tabs 组件 -->
                 <el-tabs v-model="activeTab" @tab-click="handleTabClick" style="background-color: #ffffff; ">
@@ -183,7 +191,7 @@
             <div>
                 <el-button plain size="medium" @click="goBack">取消</el-button>
                 <el-button plain size="medium" @click="previewSpeacDialog=true">预览</el-button>
-                <el-button plain size="medium" :autofocus="true" @click="submitForm('form',2)" v-show="!productId">发布并继续新建</el-button>
+                <el-button plain size="medium" :autofocus="true" @click="submitForm('form',2)" v-show="!productId || isCopyMode">{{ isCopyMode ? '发布并继续复制' : '发布并继续新建' }}</el-button>
                 <el-button size="medium" type="primary" @click="submitForm('form',1)" :disabled="this.$route.query.options==1">{{!productId ? '发布':'保存'}}</el-button>
             </div> 
     </footer>
@@ -271,6 +279,7 @@ export default {
   data() {
     return {
       routeTitle: '', // 动态标题
+      mode: 'create', // create / edit / copy
       rules: {
         productName: [{ required: true, message: '请输入商品名称', trigger: 'blur' }],
         groupId:[{ required: true, message: '请选择菜单分组', trigger: 'blur' }],
@@ -306,6 +315,13 @@ export default {
     }
   },
 computed: {
+   isCopyMode() {
+      return this.$route.query.mode === 'copy';
+   },
+   pageHeaderTitle() {
+      if (this.isCopyMode) return '复制新建';
+      return this.form.id > 0 ? '编辑商品' : '手动录菜';
+   },
    dynamicRules(){
             const rules = {};
             if(this.form.dynamicAttributeList && this.form.dynamicAttributeList.length>0){
@@ -335,7 +351,34 @@ async created(){
     this.getProductGroupList();
     this.getProductCategoryList();
     this.productId = this.$route.query.id;
-    if(this.productId>0){
+    if (this.isCopyMode) {
+      // 复制模式：拉取来源商品详情回填表单，但 id 置空、商品名称清空，发布时走新增
+      const sourceId = Number(this.$route.query.sourceId);
+      if (sourceId > 0) {
+        try {
+          const { result } = await detail({ id: sourceId });
+          if (result) {
+            const copied = JSON.parse(JSON.stringify(result));
+            copied.id = null;
+            copied.productName = '';
+            copied.product_spea = (copied.product_spea || []).map((item) => {
+              const spec = { ...item };
+              delete spec.id;
+              delete spec.productId;
+              return spec;
+            });
+            this.productId = null;
+            this.form = copied;
+            this.newProductDynamic = result.newProductDynamic || [];
+            if (Array.isArray(copied.categories) && copied.categories.length > 0) {
+              this.handerCategory(copied.categories);
+            }
+          }
+        } catch (error) {
+          this.$message.error('获取复制商品信息失败');
+        }
+      }
+    } else if(this.productId>0){
          try {
            const {result} =  await detail({id:this.productId})
            if (result) {
@@ -346,7 +389,9 @@ async created(){
          } catch (error) {
          }
     }
-    this.form.groupId = this.$route.query.groupId
+    if (this.$route.query.groupId !== undefined && this.$route.query.groupId !== '' && this.$route.query.groupId !== null) {
+      this.form.groupId = Number(this.$route.query.groupId);
+    }
     // 平台端商家上下文由列表页通过路由参数带入，商家端仍由 axios 注入
     if(this.$route.query.storeId){
       this.form.storeId = Number(this.$route.query.storeId)
@@ -354,7 +399,10 @@ async created(){
   },
   methods: {
     updateTitle() {
-      if (this.mode === 'create') {
+      if (this.mode === 'copy') {
+        this.routeTitle = '复制新建';
+        this.$route.meta.title = '复制新建';
+      } else if (this.mode === 'create') {
         this.routeTitle = '新建产品';
         this.$route.meta.title = '新建产品';
       } else if (this.mode === 'edit') {
@@ -425,13 +473,14 @@ async created(){
      * 
      */
      handerCategory(val){
+        if (!val || !val.length) return;
         let categoryId = val[val.length-1];
         getDynamicAttributeByCategoryId({categoryId:categoryId}).then(res=>{
             this.$set(this.form, 'dynamicAttributeList', res.result);
             this.form.dynamicAttributeList = res.result;
             // this.updateDynamicRules();
             this.$nextTick(() => {
-              if(this.productId>0){
+              if(this.newProductDynamic && this.newProductDynamic.length > 0){
                 // 编辑产品绑定各种属性值回显
                 this.form.dynamicAttributeList.forEach(item=>{
                     if(this.newProductDynamic.filter(t=>t.attributeId==item.id).length>1){
@@ -506,23 +555,29 @@ async created(){
     submitForm(form,submitType) {
           this.$refs[form].validate((valid) =>   {
           if (valid) {
-            // if(this.form.imageUrl instanceof Array){
-            //     this.form.imageUrl = this.form.imageUrl.map(t=>t.location);
-            // }
-            // else{
-            //     this.form.imageUrl = this.form.imageUrl.split(',');
-            // }
-             this.form.imageUrl = this.form.imageUrl.split(',');
-            create(this.form).then(response => {
+            // pic-upload 的 v-model 为逗号分隔字符串，后端 create 需要数组；不原地修改 form.imageUrl，避免连续发布第二次报错
+            const rawImages = this.form.imageUrl;
+            const imageUrls = Array.isArray(rawImages)
+              ? rawImages.map((t) => (typeof t === 'string' ? t : ((t && (t.location || t.url)) || ''))).filter(Boolean)
+              : String(rawImages || '').split(',').map((s) => s.trim()).filter(Boolean);
+            const payload = {
+              ...this.form,
+              id: this.isCopyMode ? null : this.form.id,
+              imageUrl: imageUrls,
+            };
+            create(payload).then(response => {
                 if(submitType==2){
-                    // 发布并继续新建
-                    this.$msg.success('发布成功您可以继续添加下一个');
+                    // 发布并继续新建 / 发布并继续复制：保留已填好的其它信息，清空名称与 id 便于继续提交
+                    this.form.id = null;
+                    this.productId = null;
+                    this.form.productName = '';
+                    this.$msg.success(this.isCopyMode ? '发布成功，可继续修改后复制下一个' : '发布成功您可以继续添加下一个');
                 }else{
                   // 发布
                   this.$router.replace('index')
                 }
             }).catch(error => {
-                this.$msg.error('操作失败，原因！'+error.msg);
+                this.$msg.error('操作失败，原因！'+((error && error.msg) || ''));
             });
           } 
         });
@@ -598,6 +653,18 @@ async created(){
             .el-tabs__header{padding: 0 15px !important;margin: 0 !important;}
         }
     }
+ .copy-mode-alert.el-alert--info.is-light{
+     margin: 0 0 10px;
+     background-color: #ecf5ff !important;
+     border-radius: 4px;
+     .el-alert__icon{
+         color: #409eff !important;
+     }
+     .el-alert__title{
+         color: #409eff !important;
+         font-size: 14px;
+     }
+ }
  .cusomter-header{
      padding: 10px 0;   
      .el-page-header__left{

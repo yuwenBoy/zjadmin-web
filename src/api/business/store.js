@@ -79,6 +79,56 @@ export function detail(data) {
   });
 }
 
+// 更新门店公告
+export function updateStoreNotice(data) {
+  return request({
+    url: "/store/updateNotice",
+    method: "post",
+    data,
+    showLoading: false
+  });
+}
+
+// 更新门店简介
+export function updateStoreIntro(data) {
+  return request({
+    url: "/store/updateIntro",
+    method: "post",
+    data,
+    showLoading: false
+  });
+}
+
+// 上传门店照片
+export function uploadStorePhotos(data) {
+  return request({
+    url: "/store/uploadPhotos",
+    method: "post",
+    data,
+    showLoading: false
+  });
+}
+
+// 申请解除合作
+export function applyTerminateStore(data) {
+  return request({
+    url: "/store/applyTerminate",
+    method: "post",
+    data,
+    showLoading: false
+  });
+}
+
+// 门店调控记录
+export function getStoreRegulateRecords(params) {
+  return request({
+    url: "/store/getRegulateRecords",
+    method: "get",
+    params,
+    showLoading: false
+  });
+}
+
 /**
  *获取门店列表
  * @param {*} params
@@ -226,6 +276,11 @@ export default {
   updateShopServingTime,
   queryShopServingTime,
   detail,
+  updateStoreNotice,
+  updateStoreIntro,
+  uploadStorePhotos,
+  applyTerminateStore,
+  getStoreRegulateRecords,
   getSpecialHoursList,
   addSpecialHours,
   editSpecialHours,

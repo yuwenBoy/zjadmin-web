@@ -12,7 +12,7 @@
         <span class="logo-text">{{ title }}</span>
       </div>
     </div>  
-    <div class="bar-title">{{ user.userType == 2 ? "商家版" : "系统端" }}</div>
+    <div class="bar-title">{{ isMerchantSide ? "商家版" : "系统端" }}</div>
     <div class="window-controls">
       <button class="control-btn minimize" @click="minimize" title="最小化">
         <i class="el-icon el-icon-minus"></i>
@@ -48,24 +48,35 @@ export default {
       return window.electronAPI && window.electronAPI.isElectron;
     },
     ...mapGetters(["user"]),
-  },
-  mounted() {
-    this.updateLogo()
+    isMerchantSide() {
+      return this.user.userType == 2 || this.$route.path === '/merchantApplication' || this.$route.path === '/businessLogin';
+    },
   },
   watch: {
     'user.userType': {
       handler() {
         this.updateLogo()
       }
+    },
+    '$route.path': {
+      handler() {
+        this.updateLogo()
+        this.updateNavState()
+      }
     }
   },
   mounted() {
     this.updateLogo()
     this.updateNavState();
+    if (this.isElectron && window.electronAPI.isMaximized) {
+      window.electronAPI.isMaximized().then((val) => {
+        this.isMaximized = !!val;
+      });
+    }
     this.$router.afterEach(() => {
       this.updateNavState();
     });
-    
+
     // 监听窗口状态变化
     if (this.isElectron && window.electronAPI.onWindowMaximized) {
       window.electronAPI.onWindowMaximized(() => {
@@ -78,7 +89,7 @@ export default {
   },
   methods: {
     updateLogo() {
-      if(this.user && this.user.userType == 2){
+      if(this.isMerchantSide){
         this.title = 'JXXQZ商家端'
         this.leftLogo = this.businessLogo
       } else {
@@ -108,8 +119,7 @@ export default {
     },
     maximize() {
       window.electronAPI.maximize();
-      // 切换状态
-      this.isMaximized = !this.isMaximized;
+      // isMaximized 状态由主进程 maximize/unmaximize 事件同步更新
     },
     close() {
       window.electronAPI.close();

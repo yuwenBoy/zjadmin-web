@@ -1,7 +1,7 @@
 import axios from "axios";
 import jwtDecode from "jwt-decode";
 import router from "@/router/routers";
-import { Notification, Message, Loading } from "element-ui";
+import { Notification, MessageBox, Loading } from "element-ui";
 import store from "../store";
 import { getToken, setToken, getRTExp, getRefreshToken } from "@/utils/storage";
 import Config from "@/settings";
@@ -16,13 +16,17 @@ function startLoading() {
     lock: true,
     text: "数据加载中，请稍等",
     spinner: "el-icon-loading",
-    background: "rgba(0, 0, 0, 0.7)"
+    background: "rgba(255, 255, 255, 0.8)",
+    customClass: "global-ajax-loading"
   });
 }
 
 // 全局loading加载完毕
 function endLoading() {
-  loading.close();
+  if (loading) {
+    loading.close();
+    loading = null;
+  }
 }
 
 // 创建axios实例
@@ -36,14 +40,13 @@ service.interceptors.request.use(
   async config => {
     // 获取 Token
     let token;
-    if (window.electronAPI) {
-      const config = await window.electronAPI.getAppConfig()
-      token = config.token // Electron
-    } else {
-      token = getToken() // 浏览器
+    token = getToken(); // 优先使用当前窗口 localStorage 中的 token，保证与路由守卫判断一致
+    if (!token && window.electronAPI) {
+      const appConfig = await window.electronAPI.getAppConfig()
+      token = appConfig.token // Electron 兜底
     }
     if (token) {
-      config.headers["Authorization"] = getToken(); // 让每个请求携带自定义token 请根据实际情况自行修改
+      config.headers["Authorization"] = token;
     }
     config.headers["Content-Type"] = "application/json";
     let storeId = null
@@ -109,9 +112,14 @@ service.interceptors.response.use(
     let code = response.status;
     if (code) {
       if (code === 401) {
+        // 免登录公开页面（登录页、商家入驻申请页）不弹登录过期提示、不跳转
+        const publicPaths = ["/login", "/adminLogin", "/businessLogin", "/merchantApplication"];
+        if (publicPaths.indexOf(router.currentRoute.path) !== -1) {
+          return Promise.reject(error);
+        }
         // 如果刷新的过期时间小于当前时间，刷新token再请求一次获取新token
         if (getRTExp() <= Date.now()) {
-          Message.confirm(
+          MessageBox.confirm(
             "登录状态已过期，您可以继续留在该页面，或者重新登录？",
             "提示",
             {

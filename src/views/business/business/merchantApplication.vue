@@ -1,5 +1,5 @@
 <template>
-    <div class="container">
+    <div class="merchant-application-page">
         <div class="header-title">商家入驻申请</div>
         <el-form ref="form" :model="form" :rules="rules" size="medium" label-width="130px">
         <div class="header-content">
@@ -172,23 +172,40 @@ export default {
     },
    /** 获取经营范围类目列表 */ 
    async getCategoriesDataList(){
-       const {code,message,result,success} = await fetchMainCategories()
-       let data = this.handleTree(result,'id','parent_id')
-       this.categoriesDataList = data
+       try {
+           const { result } = await fetchMainCategories()
+           this.categoriesDataList = this.handleTree(result || [], 'id', 'parent_id')
+       } catch (error) {
+           this.categoriesDataList = []
+       }
     },
     submitForm(form) {
           this.$refs[form].validate((valid) =>   {
           if (valid) {
             this.$msg.confirm(`确定提交入驻申请吗？操作后不可恢复`, {
                 ok: () => {
-                    this.form.categories = this.form.categories.flatMap(item=>item)
-                    this.form.logoUrl = this.form.logoUrl && this.form.logoUrl.length > 0 ? this.form.logoUrl[0].location : ''
-                   this.form.coverUrl = this.form.coverUrl && this.form.coverUrl.length > 0 ? this.form.coverUrl[0].location : ''
-                    create(JSON.stringify(this.form)).then(response => {
-                        // 处理响应
+                    const pickFirstUrl = (val) => {
+                        if (Array.isArray(val)) {
+                            const first = val[0]
+                            return first ? (first.location || first.url || '') : ''
+                        }
+                        return String(val || '').split(',')[0]
+                    }
+                    const payload = {
+                        ...this.form,
+                        categories: (this.form.categories || []).flatMap(item => item),
+                        logoUrl: pickFirstUrl(this.form.logoUrl),
+                        coverUrl: pickFirstUrl(this.form.coverUrl)
+                    }
+                    create(JSON.stringify(payload)).then(response => {
+                        if (response && response.success === false) {
+                            this.$msg.error(response.message || '提交失败');
+                            return;
+                        }
                         this.$msg.success('商家入驻申请已提交，请等待平台审核！');
                     }).catch(error => {
-                        this.$msg.error('提交失败：'+error.msg);
+                        const msg = (error && error.response && error.response.data && error.response.data.message) || (error && error.msg) || '请稍后重试';
+                        this.$msg.error('提交失败：' + msg);
                     });
                 },
             cancel: () => {},
@@ -207,16 +224,16 @@ export default {
 </script>
 
 <style rel="stylesheet/scss" lang="scss">
-    .container{
-        margin: 15px;
+    .merchant-application-page{
+        padding: 12px 15px 20px;
+        box-sizing: border-box;
         .header-title{
-            font-weight: 400;
+            font-weight: 500;
             font-size: 16px;
             color: #333333;
             background-color: #FFFFFF;
             padding: 15px;
             border-radius: 7px;
-            .title{text-align: left;}
         }
         .header-content{
             background-color: #FFFFFF;
@@ -229,10 +246,10 @@ export default {
         }
         .header-footer{
             padding: 15px;
-            margin: 20px 0;
+            margin: 20px 0 0;
             text-align: center;
             background-color: #FFFFFF;
-
+            border-radius: 7px;
         }
     }
 </style>

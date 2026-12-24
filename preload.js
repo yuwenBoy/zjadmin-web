@@ -13,6 +13,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   minimize: () => ipcRenderer.send('window-minimize'),
   maximize: () => ipcRenderer.send('window-maximize'),
   close: () => ipcRenderer.send('window-close'),
+  isMaximized: () => ipcRenderer.invoke('window-is-maximized'),
+  onWindowMaximized: (callback) => ipcRenderer.on('window-maximized', () => callback()),
+  onWindowUnmaximized: (callback) => ipcRenderer.on('window-unmaximized', () => callback()),
   quitApp: () => ipcRenderer.send('quit-app'),
   openDevTools: () => ipcRenderer.send('open-devtools'),
   // 发送路由状态给主进程

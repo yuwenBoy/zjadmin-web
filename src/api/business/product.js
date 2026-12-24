@@ -124,6 +124,17 @@ export function fetchMainCategories() {
       }
 
     /**
+     * 快捷修改商品名称
+     */
+    export function updateProductName(params){
+        return request({
+            url: "/product/updateProductName",
+            method: "post",
+            data: params
+          });
+      }
+
+    /**
      * 批量改分组、描述
      * @returns 
      */  
@@ -160,6 +171,7 @@ export function fetchMainCategories() {
     getStatistics,
     detail,
     updateProductStatus,
+    updateProductName,
     batchUpdateInfo,
     fetchProperties,
   };

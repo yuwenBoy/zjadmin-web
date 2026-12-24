@@ -9,6 +9,7 @@ const store = new Store()
 let mainWindow
 let tray = null
 let flashTimer = null
+let isQuitting = false
 const isDev = process.env.NODE_ENV === 'development'
 
 // 打包后 dist/** 被封进 app.asar，必须用 app.getAppPath() 才能解析到 asar 内部路径
@@ -49,30 +50,47 @@ let isPlaying = false
 
 // 创建窗口
 function createWindow(url = null, options = {}) {
+  const { maximized = false, closeToTray = false, openDevTools, ...winOptions } = options
   const win = new BrowserWindow({
-    width: options.width || 1200,
-    height: options.height || 800,
+    width: winOptions.width || 1200,
+    height: winOptions.height || 800,
     frame: false,
     titleBarStyle: 'hidden',
     backgroundColor: '#F5F5F5',
+    ...winOptions,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      preload: path.join(__dirname, 'preload.js')
-    },
-    ...options
+      preload: path.join(__dirname, 'preload.js'),
+      ...(winOptions.webPreferences || {})
+    }
   })
+
+  if (maximized) {
+    win.maximize()
+  }
 
   if (isDev) {
     win.loadURL(url || 'http://localhost:3500')
-    win.webContents.openDevTools()
+    if (openDevTools) {
+      win.webContents.openDevTools({ mode: 'detach' })
+    }
   } else {
     win.loadURL(url || `file://${path.join(staticPath, 'index.html')}`)
   }
 
   win.on('close', (event) => {
-    event.preventDefault()
-    win.hide()
+    if (closeToTray && !isQuitting) {
+      event.preventDefault()
+      win.hide()
+    }
+  })
+
+  win.on('maximize', () => {
+    if (!win.isDestroyed()) win.webContents.send('window-maximized')
+  })
+  win.on('unmaximize', () => {
+    if (!win.isDestroyed()) win.webContents.send('window-unmaximized')
   })
 
   return win
@@ -160,12 +178,26 @@ ipcMain.on('notify', (event, type) => {
   playSound(type)
 })
 
-// IPC 事件
-ipcMain.on('window-minimize', () => mainWindow.minimize())
-ipcMain.on('window-maximize', () => {
-  mainWindow.isMaximized() ? mainWindow.unmaximize() : mainWindow.maximize()
+// IPC 事件：优先操作触发事件的当前窗口，避免子窗口按钮误控主窗口
+function getEventWindow(event) {
+  return BrowserWindow.fromWebContents(event.sender) || mainWindow
+}
+ipcMain.on('window-minimize', (event) => {
+  const w = getEventWindow(event)
+  if (w) w.minimize()
 })
-ipcMain.on('window-close', () => mainWindow.close())
+ipcMain.on('window-maximize', (event) => {
+  const w = getEventWindow(event)
+  if (w) w.isMaximized() ? w.unmaximize() : w.maximize()
+})
+ipcMain.on('window-close', (event) => {
+  const w = getEventWindow(event)
+  if (w) w.close()
+})
+ipcMain.handle('window-is-maximized', (event) => {
+  const w = getEventWindow(event)
+  return w ? w.isMaximized() : false
+})
 ipcMain.on('quit-app', () => app.quit())
 ipcMain.on('open-devtools', (event) => {
   BrowserWindow.fromWebContents(event.sender).webContents.openDevTools()
@@ -207,27 +239,34 @@ app.name = '商家版'
 
 // 应用启动
 app.whenReady().then(() => {
-  mainWindow = createWindow()
+  mainWindow = createWindow(null, { closeToTray: true, maximized: true, openDevTools: true })
 
   ipcMain.on('show-context-menu', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win.isDestroyed()) return
     const template = [
-      { label: '返回', click: () => mainWindow.webContents.send('nav-action', 'back') },
-      { label: '前进', click: () => mainWindow.webContents.send('nav-action', 'forward') },
-      { label: '刷新', click: () => mainWindow.reload() },
+      { label: '返回', click: () => win.webContents.canGoBack() && win.webContents.goBack() },
+      { label: '前进', click: () => win.webContents.canGoForward() && win.webContents.goForward() },
+      { label: '刷新', click: () => win.reload() },
       { type: 'separator' },
-      { label: '复制', click: () => mainWindow.webContents.copy() },
-      { label: '粘贴', click: () => mainWindow.webContents.paste() },
+      { label: '复制', click: () => win.webContents.copy() },
+      { label: '粘贴', click: () => win.webContents.paste() },
       { type: 'separator' },
-      { label: '检查', click: () => mainWindow.webContents.openDevTools() }
+      { label: '检查', click: () => win.webContents.openDevTools({ mode: 'detach' }) }
     ]
     const menu = Menu.buildFromTemplate(template)
-    const win = BrowserWindow.fromWebContents(event.sender)
-    if (win && !win.isDestroyed()) menu.popup(win)
+    menu.popup(win)
   })
 
   createTray()
-  globalShortcut.register('F12', () => mainWindow.webContents.openDevTools())
-  globalShortcut.register('F5', () => mainWindow.reload())
+  globalShortcut.register('F12', () => {
+    const focused = BrowserWindow.getFocusedWindow()
+    if (focused) focused.webContents.openDevTools({ mode: 'detach' })
+  })
+  globalShortcut.register('F5', () => {
+    const focused = BrowserWindow.getFocusedWindow()
+    if (focused) focused.reload()
+  })
 
   // 未配置发布源时跳过自动更新检查，避免启动即报错
   if (!isDev && autoUpdater.getFeedURL()) {
@@ -236,7 +275,7 @@ app.whenReady().then(() => {
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      mainWindow = createWindow()
+      mainWindow = createWindow(null, { closeToTray: true, maximized: true, openDevTools: true })
     }
   })
 })
@@ -248,14 +287,25 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  isQuitting = true
   globalShortcut.unregisterAll()
-  mainWindow.removeAllListeners('close')
+  BrowserWindow.getAllWindows().forEach((w) => w.removeAllListeners('close'))
 })
 
 app.on('web-contents-created', (event, contents) => {
-  contents.on('new-window', (event, navigationUrl) => {
-    event.preventDefault()
-    createWindow(navigationUrl, { width: 800, height: 600 })
+  // Electron 14+ 已移除 new-window 事件，改用 setWindowOpenHandler 拦截 window.open
+  contents.setWindowOpenHandler(({ url: navigationUrl }) => {
+    // 拦截所有子窗口默认创建，统一由 createWindow 以最大化（全屏）窗口打开
+    if (navigationUrl && (navigationUrl.startsWith('http') || navigationUrl.startsWith('file'))) {
+      createWindow(navigationUrl, {
+        width: 1280,
+        height: 800,
+        maximized: true,
+        closeToTray: false,
+        openDevTools: false
+      })
+    }
+    return { action: 'deny' }
   })
 })
 
