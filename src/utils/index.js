@@ -1,6 +1,7 @@
 /**
  * Created by PanJiaChen on 16/11/18.
  */
+import { API_BASE_ORIGIN } from "@/config/api.js";
 
 /**
  * Parse the time to string
@@ -432,15 +433,22 @@ export function getFileName(path) {
  */
 export function getFullImageUrl(url, defaultUrl = '') {
   if (!url || url === '') return defaultUrl;
-  
-  // 如果已经是完整URL，直接返回
-  if (url.startsWith('http://') || url.startsWith('https://')) {
+
+  const baseUrl = `${API_BASE_ORIGIN.replace(/\/+$/, '')}/upload/`;
+
+  // 旧的七牛/老图片域名已失效，按文件名映射到本地静态目录
+  if (/clouddn\.com|image\.jxxqz\.com/i.test(url)) {
+    const filename = url.split('/').pop().split('?')[0];
+    return filename ? baseUrl + filename : defaultUrl;
+  }
+
+  // 其他完整 URL 直接返回
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('//')) {
     return url;
   }
-  
-  // 如果是相对路径，拼接图片服务器地址
-  const baseUrl = 'http://image.jxxqz.com:3001/';
-  return baseUrl + url.replace(/^\/*/, ''); // 移除开头的斜杠
+
+  // 相对路径拼接图片服务器地址
+  return baseUrl + url.replace(/^\/*/, '');
 }
 
 // 替换邮箱字符

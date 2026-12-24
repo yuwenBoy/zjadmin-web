@@ -1,97 +1,44 @@
 <template>
-  <div class="order-processing-container">
-    <!-- 统计卡片 -->
-    <div class="statistics-cards">
-      <el-row :gutter="16">
-        <el-col :span="3">
-          <div class="stat-card" @click="handleStatClick(1)">
-            <div class="stat-value stat-pending">{{ statistics.pendingAccept }}</div>
-            <div class="stat-label">待接单</div>
+  <div class="app-container">
+    <div class="head-container">
+      <div class="content-box">
+        <!-- 状态标签 + 订单列表 -->
+        <div class="action-section">
+          <div class="action-left">
+            <el-tabs v-model="activeStatus" @tab-click="handleTabChange" class="status-tabs">
+              <el-tab-pane name="all">
+                <span slot="label">全部<span class="tab-count">{{ totalOrderCount }}</span></span>
+              </el-tab-pane>
+              <el-tab-pane name="1">
+                <span slot="label">待接单<span class="tab-count">{{ statistics.pendingAccept }}</span></span>
+              </el-tab-pane>
+              <el-tab-pane name="2">
+                <span slot="label">备货中<span class="tab-count">{{ statistics.preparing }}</span></span>
+              </el-tab-pane>
+              <el-tab-pane name="3">
+                <span slot="label">待配送<span class="tab-count">{{ statistics.pendingDelivery }}</span></span>
+              </el-tab-pane>
+              <el-tab-pane name="4">
+                <span slot="label">配送中<span class="tab-count">{{ statistics.delivering }}</span></span>
+              </el-tab-pane>
+              <el-tab-pane name="5">
+                <span slot="label">已完成<span class="tab-count">{{ statistics.completed }}</span></span>
+              </el-tab-pane>
+              <el-tab-pane name="6,7">
+                <span slot="label">已取消<span class="tab-count">{{ statistics.canceled }}</span></span>
+              </el-tab-pane>
+              <el-tab-pane name="0">
+                <span slot="label">待支付<span class="tab-count">{{ statistics.pendingPay }}</span></span>
+              </el-tab-pane>
+            </el-tabs>
           </div>
-        </el-col>
-        <el-col :span="3">
-          <div class="stat-card" @click="handleStatClick(2)">
-            <div class="stat-value stat-preparing">{{ statistics.preparing }}</div>
-            <div class="stat-label">备货中</div>
-          </div>
-        </el-col>
-        <el-col :span="3">
-          <div class="stat-card" @click="handleStatClick(3)">
-            <div class="stat-value stat-delivery">{{ statistics.pendingDelivery }}</div>
-            <div class="stat-label">待配送</div>
-          </div>
-        </el-col>
-        <el-col :span="3">
-          <div class="stat-card" @click="handleStatClick(4)">
-            <div class="stat-value stat-delivering">{{ statistics.delivering }}</div>
-            <div class="stat-label">配送中</div>
-          </div>
-        </el-col>
-        <el-col :span="3">
-          <div class="stat-card" @click="handleStatClick(5)">
-            <div class="stat-value stat-completed">{{ statistics.completed }}</div>
-            <div class="stat-label">已完成</div>
-          </div>
-        </el-col>
-        <el-col :span="3">
-          <div class="stat-card" @click="handleStatClick('6,7')">
-            <div class="stat-value stat-canceled">{{ statistics.canceled }}</div>
-            <div class="stat-label">已取消</div>
-          </div>
-        </el-col>
-        <el-col :span="3">
-          <div class="stat-card">
-            <div class="stat-value stat-unpaid">{{ statistics.pendingPay }}</div>
-            <div class="stat-label">待支付</div>
-          </div>
-        </el-col>
-        <el-col :span="3">
-          <div class="stat-card">
-            <div class="stat-value stat-total">{{ totalOrderCount }}</div>
-            <div class="stat-label">总订单</div>
-          </div>
-        </el-col>
-      </el-row>
-    </div>
+        </div>
 
-    <!-- 订单列表 -->
-    <div class="order-list-container">
-      <el-tabs v-model="activeStatus" @tab-click="handleTabChange" type="border-card">
-        <el-tab-pane label="全部" name="all">
-          <span slot="label"><i class="el-icon-s-order"></i> 全部</span>
-        </el-tab-pane>
-        <el-tab-pane label="待接单" name="1">
-          <span slot="label"><i class="el-icon-bell"></i> 待接单</span>
-        </el-tab-pane>
-        <el-tab-pane label="备货中" name="2">
-          <span slot="label"><i class="el-icon-box"></i> 备货中</span>
-        </el-tab-pane>
-        <el-tab-pane label="待配送" name="3">
-          <span slot="label"><i class="el-icon-truck"></i> 待配送</span>
-        </el-tab-pane>
-        <el-tab-pane label="配送中" name="4">
-          <span slot="label"><i class="el-icon-position"></i> 配送中</span>
-        </el-tab-pane>
-        <el-tab-pane label="已完成" name="5">
-          <span slot="label"><i class="el-icon-check"></i> 已完成</span>
-        </el-tab-pane>
-        <el-tab-pane label="已取消" name="6,7">
-          <span slot="label"><i class="el-icon-close"></i> 已取消</span>
-        </el-tab-pane>
-        <el-tab-pane label="待支付" name="0">
-          <span slot="label"><i class="el-icon-wallet"></i> 待支付</span>
-        </el-tab-pane>
-      </el-tabs>
-
-      <el-table
-        v-loading="loading"
-        :data="orderList"
-        style="width: 100%"
-        border
-        stripe
-        highlight-current-row
-        :max-height="tableMaxHeight"
-      >
+        <el-table
+          v-loading="loading"
+          :data="orderList"
+          row-key="id"
+        >
         <el-table-column type="expand">
           <template slot-scope="props">
             <el-form label-position="left" inline class="order-expand-form">
@@ -134,60 +81,60 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="orderNo" label="订单号" width="180" show-overflow-tooltip />
-        <el-table-column prop="addressName" label="顾客姓名" width="100" />
-        <el-table-column prop="addressPhone" label="顾客电话" width="130" />
-        <el-table-column prop="finalTotal" label="订单金额" width="100">
+        <el-table-column prop="orderNo" label="订单号" align="center" width="180" show-overflow-tooltip />
+        <el-table-column prop="addressName" label="顾客姓名" align="center" width="100" />
+        <el-table-column prop="addressPhone" label="顾客电话" align="center" width="130" />
+        <el-table-column prop="finalTotal" label="订单金额" align="center" width="100">
           <template slot-scope="scope">
             <span class="price">¥{{ scope.row.finalTotal }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="goodsTotal" label="商品总额" width="100">
+        <el-table-column prop="goodsTotal" label="商品总额" align="center" width="100">
           <template slot-scope="scope">¥{{ scope.row.goodsTotal }}</template>
         </el-table-column>
-        <el-table-column prop="deliveryFee" label="配送费" width="80">
+        <el-table-column prop="deliveryFee" label="配送费" align="center" width="80">
           <template slot-scope="scope">¥{{ scope.row.deliveryFee }}</template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="下单时间" width="160">
+        <el-table-column prop="createdAt" label="下单时间" align="center" width="160">
           <template slot-scope="scope">{{ formatDateTime(scope.row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column prop="orderStatus" label="订单状态" width="100">
+        <el-table-column prop="orderStatus" label="订单状态" align="center" width="100">
           <template slot-scope="scope">
             <el-tag :type="getStatusType(scope.row.orderStatus)">
               {{ getStatusText(scope.row.orderStatus) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="280" fixed="right">
+        <el-table-column label="操作" width="280" align="center" fixed="right">
           <template slot-scope="scope">
             <!-- 待接单 -->
             <template v-if="scope.row.orderStatus === 1">
-              <el-button type="primary" size="mini" @click="handleAccept(scope.row)">
+              <el-button type="primary" size="mini" class="op-btn" @click="handleAccept(scope.row)">
                 <i class="el-icon-check"></i> 接单
               </el-button>
-              <el-button type="danger" size="mini" @click="handleReject(scope.row)">
+              <el-button type="danger" size="mini" class="op-btn" @click="handleReject(scope.row)">
                 <i class="el-icon-close"></i> 拒单
               </el-button>
             </template>
             <!-- 备货中 -->
             <template v-if="scope.row.orderStatus === 2">
-              <el-button type="success" size="mini" @click="handleFinishPrepare(scope.row)">
+              <el-button type="success" size="mini" class="op-btn" @click="handleFinishPrepare(scope.row)">
                 <i class="el-icon-box"></i> 备货完成
               </el-button>
             </template>
             <!-- 待配送 -->
             <template v-if="scope.row.orderStatus === 3">
-              <el-button type="warning" size="mini" @click="handleAssignRider(scope.row)">
+              <el-button type="warning" size="mini" class="op-btn" @click="handleAssignRider(scope.row)">
                 <i class="el-icon-user"></i> 分配骑手
               </el-button>
             </template>
             <!-- 配送中 -->
             <template v-if="scope.row.orderStatus === 4">
-              <el-button type="primary" size="mini" @click="handleComplete(scope.row)">
+              <el-button type="primary" size="mini" class="op-btn" @click="handleComplete(scope.row)">
                 <i class="el-icon-finished"></i> 确认送达
               </el-button>
             </template>
-            <el-button type="info" size="mini" plain @click="viewOrderDetail(scope.row)">
+            <el-button size="mini" class="detail-btn" @click="viewOrderDetail(scope.row)">
               <i class="el-icon-view"></i> 详情
             </el-button>
           </template>
@@ -204,6 +151,7 @@
           layout="total, sizes, prev, pager, next, jumper"
           :total="pagination.total"
         />
+      </div>
       </div>
     </div>
 
@@ -330,11 +278,8 @@ const OrderStatusText = {
   [OrderStatus.REFUND_ALL_PART]: "已退款"
 };
 
-import tableHeightMixin from '@/layout/mixin/tableHeightMixin';
-
 export default {
   name: "OrderProcessing",
-  mixins: [tableHeightMixin],
   data() {
     return {
       activeStatus: "all",
@@ -474,13 +419,6 @@ export default {
 
     // 标签切换
     handleTabChange() {
-      this.pagination.page = 1;
-      this.fetchOrders();
-    },
-
-    // 统计卡片点击
-    handleStatClick(status) {
-      this.activeStatus = String(status);
       this.pagination.page = 1;
       this.fetchOrders();
     },
@@ -681,88 +619,284 @@ export default {
 </script>
 
 <style scoped>
-.order-processing-container {
-  padding: 20px;
+/* 与审核列表保持统一的页面容器与内容块 */
+.app-container {
+  min-height: calc(100vh - 84px);
+  height: auto;
+  background: #f5f7fa;
+  padding: 0;
 }
 
-/* 统计卡片样式 */
-.statistics-cards {
-  margin-bottom: 20px;
+.head-container {
+  max-width: none;
+  height: auto;
+  display: block;
+  margin: 12px 16px 16px;
 }
 
-.stat-card {
+.head-container > .content-box {
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.content-box {
   background: #fff;
-  border-radius: 8px;
-  padding: 16px 8px;
+  border: 1px solid #ebeef5;
+  border-radius: 0;
+  overflow: hidden;
+  box-shadow: none !important;
+}
+
+.content-box >>> .el-button,
+.content-box >>> .el-input__inner,
+.content-box >>> .el-range-editor {
+  border-radius: 0;
+}
+
+/* 覆盖全局 flex 撑满视口规则，表格按内容自然高度展示 */
+.head-container > .content-box > .el-table {
+  flex: none !important;
+  display: block !important;
+  min-height: 0;
+}
+
+.head-container > .content-box > .el-table >>> .el-table__body-wrapper {
+  flex: none !important;
+  max-height: none !important;
+  overflow-y: visible;
+}
+
+/* 操作区域与状态标签 */
+.tab-count {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  min-width: 18px;
+  height: 18px;
+  line-height: 18px;
   text-align: center;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
-  cursor: pointer;
-  transition: all 0.3s;
+  font-size: 12px;
+  font-weight: 500;
+  color: #8c8c8c;
+  background: #f0f2f5;
+  border-radius: 9px;
 }
 
-.stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.15);
+.status-tabs >>> .el-tabs__item.is-active .tab-count {
+  color: #409eff;
+  background: #ecf5ff;
 }
 
-.stat-value {
-  font-size: 24px;
-  font-weight: bold;
-  margin-bottom: 8px;
+.action-section {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  background: #fff;
+  border-bottom: 1px solid #f0f0f0;
 }
 
-.stat-label {
+.action-left {
+  flex: 1;
+}
+
+.status-tabs >>> .el-tabs__header {
+  margin: 0;
+}
+
+.status-tabs >>> .el-tabs__nav-wrap::after {
+  display: none;
+}
+
+.status-tabs >>> .el-tabs__item {
   font-size: 14px;
-  color: #666;
+  color: #8c8c8c;
+  padding: 0 20px;
+  height: 40px;
+  line-height: 40px;
 }
 
-.stat-pending {
-  color: #f56c6c;
-}
-.stat-preparing {
-  color: #e6a23c;
-}
-.stat-delivery {
+.status-tabs >>> .el-tabs__item:hover {
   color: #409eff;
 }
-.stat-delivering {
-  color: #67c23a;
-}
-.stat-completed {
-  color: #909399;
-}
-.stat-canceled {
-  color: #c0c4cc;
-}
-.stat-unpaid {
-  color: #f56c6c;
-}
-.stat-total {
-  color: #303133;
+
+.status-tabs >>> .el-tabs__item.is-active {
+  color: #409eff;
+  font-weight: 600;
 }
 
-/* 订单列表样式 */
-.order-list-container {
+.status-tabs >>> .el-tabs__active-bar {
+  background-color: #409eff;
+  height: 2px;
+  border-radius: 0;
+}
+
+/* 表格样式 */
+.el-table {
+  --el-table-header-text-color: #595959;
+  --el-table-row-hover-bg-color: #f5f9ff;
+  font-size: 13px;
+}
+
+.el-table >>> .el-table__header-wrapper {
+  background: #fafafa;
+}
+
+.el-table >>> .el-table__header-wrapper th {
+  font-weight: 600;
+  font-size: 13px;
+  color: #404040;
+  padding: 14px 0;
+  background: #fafafa !important;
+}
+
+.el-table >>> .el-table__body-wrapper {
+  font-size: 13px;
+}
+
+.el-table >>> .el-table__row {
+  height: 54px;
+  transition: background 0.2s;
+}
+
+.el-table >>> .el-table__row:hover > td {
+  background: #f5f9ff !important;
+}
+
+.el-table >>> .el-table__row td {
+  padding: 12px 0;
+}
+
+.el-table >>> .el-tag {
+  border-radius: 0;
+  padding: 0 8px;
+  height: 24px;
+  line-height: 22px;
+  font-size: 12px;
+}
+
+.el-table >>> .el-tag--success {
+  background: #f6ffed;
+  border-color: #b7eb8f;
+  color: #52c41a;
+}
+
+.el-table >>> .el-tag--danger {
+  background: #fff2f0;
+  border-color: #ffccc7;
+  color: #ff4d4f;
+}
+
+.el-table >>> .el-checkbox__inner {
+  border-radius: 0;
+}
+
+.el-table >>> .el-checkbox__inner:hover {
+  border-color: #409eff;
+}
+
+.el-table >>> .el-checkbox__input.is-checked .el-checkbox__inner {
+  background-color: #409eff;
+  border-color: #409eff;
+}
+
+/* 操作按钮样式 */
+.el-table >>> .op-btn {
+  height: 26px;
+  line-height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 0;
+  margin-right: 4px;
+}
+
+.el-table >>> .detail-btn {
+  height: 26px;
+  line-height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+  color: #409eff;
+  background: #ecf5ff;
+  border: 1px solid #b3d8ff;
+  border-radius: 0;
+}
+
+.el-table >>> .detail-btn:hover,
+.el-table >>> .detail-btn:focus {
+  color: #fff;
+  background: #409eff;
+  border-color: #409eff;
+}
+
+/* 分页容器样式 */
+.pagination-container {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: 0 !important;
+  padding: 14px 16px;
+  border-top: 1px solid #f0f0f0;
   background: #fff;
-  border-radius: 8px;
-  padding: 20px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
 }
 
+.pagination-container >>> .el-pagination {
+  font-size: 14px;
+}
+
+.pagination-container >>> .el-pagination__total {
+  color: #8c8c8c;
+  margin-right: 16px;
+}
+
+.pagination-container >>> .el-pagination__sizes {
+  margin: 0 12px;
+}
+
+.pagination-container >>> .el-pagination__sizes .el-input__inner {
+  border-radius: 0;
+  border-color: #d9d9d9;
+}
+
+.pagination-container >>> .el-pager li {
+  border-radius: 0;
+  margin: 0 2px;
+  min-width: 32px;
+  height: 32px;
+  line-height: 32px;
+}
+
+.pagination-container >>> .el-pager li.active {
+  background-color: #409eff;
+  color: #fff;
+}
+
+.pagination-container >>> .el-pager li:hover:not(.active) {
+  color: #409eff;
+}
+
+.pagination-container >>> .el-pagination__jump {
+  margin-left: 12px;
+}
+
+.pagination-container >>> .el-pagination__editor {
+  border-radius: 0;
+}
+
+.pagination-container >>> .btn-prev,
+.pagination-container >>> .btn-next {
+  border-radius: 0 !important;
+}
+
+/* 金额高亮 */
 .price {
-  color: #f56c6c;
-  font-weight: bold;
+  color: #ff4d4f;
+  font-weight: 600;
 }
 
 .price-highlight {
-  color: #f56c6c;
-  font-weight: bold;
+  color: #ff4d4f;
+  font-weight: 600;
   font-size: 16px;
-}
-
-.pagination-container {
-  margin-top: 20px;
-  text-align: right;
 }
 
 /* 展开行样式 */
@@ -772,7 +906,7 @@ export default {
 
 .order-expand-form label {
   width: 90px;
-  color: #99a9bf;
+  color: #8c8c8c;
 }
 
 .order-expand-form .el-form-item {
@@ -785,11 +919,11 @@ export default {
   margin: 15px 20px;
   padding: 15px;
   background: #f5f7fa;
-  border-radius: 4px;
+  border-radius: 0;
 }
 
 .items-title {
-  font-weight: bold;
+  font-weight: 600;
   margin-bottom: 10px;
   color: #606266;
 }
@@ -804,7 +938,7 @@ export default {
 }
 
 .section-title {
-  font-weight: bold;
+  font-weight: 600;
   margin-bottom: 10px;
   color: #606266;
   font-size: 14px;
