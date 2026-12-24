@@ -15,6 +15,15 @@ export function edit(params) {
   });
 }
 
+// 审核驳回的新增门店修改并重新提交审核
+export function reapplyBranch(params) {
+  return request({
+    url: "/store/reapplyBranch",
+    method: "post",
+    data: params
+  });
+}
+
 /**
  * 修改门店营业时间
  */
@@ -271,6 +280,7 @@ export function delSpecialHours(params) {
 export default {
   add,
   edit,
+  reapplyBranch,
   del,
   getStoreList,
   updateShopServingTime,

@@ -111,8 +111,8 @@
         <!-- 门店基本信息 -->
         <div class="section" v-if="isStore">
           <div class="section-title">门店基本信息</div>
-          <div class="compare-box">
-            <div class="compare-col">
+          <div class="compare-box" :class="{ 'single-col': isNewStore }">
+            <div class="compare-col" v-if="!isNewStore">
               <div class="col-title">修改前</div>
               <div v-if="hasBeforeData" class="info-list">
                 <div class="info-row"><span class="label">门店名称</span><span class="value">{{ getVal(auditData, 'beforeData.store.storeName') || '-' }}</span></div>
@@ -124,13 +124,13 @@
               <div v-else class="empty-compare">暂无修改前数据</div>
             </div>
             <div class="compare-col">
-              <div class="col-title">修改后</div>
+              <div class="col-title">{{ isNewStore ? '提交信息' : '修改后' }}</div>
               <div class="info-list">
-                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.store.storeName', 'afterData.store.storeName') }"><span class="label">门店名称</span><span class="value">{{ getVal(auditData, 'afterData.store.storeName') || '-' }}</span></div>
-                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.store.detailAddress', 'afterData.store.detailAddress') }"><span class="label">详细地址</span><span class="value">{{ getVal(auditData, 'afterData.store.detailAddress') || '-' }}</span></div>
-                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.store.contactPhone', 'afterData.store.contactPhone') }"><span class="label">联系电话</span><span class="value">{{ getVal(auditData, 'afterData.store.contactPhone') || '-' }}</span></div>
-                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.store.longitude', 'afterData.store.longitude') }"><span class="label">经度</span><span class="value">{{ getVal(auditData, 'afterData.store.longitude') || '-' }}</span></div>
-                <div class="info-row" :class="{ 'is-changed': isChanged('beforeData.store.latitude', 'afterData.store.latitude') }"><span class="label">纬度</span><span class="value">{{ getVal(auditData, 'afterData.store.latitude') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': !isNewStore && isChanged('beforeData.store.storeName', 'afterData.store.storeName') }"><span class="label">门店名称</span><span class="value">{{ getVal(auditData, 'afterData.store.storeName') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': !isNewStore && isChanged('beforeData.store.detailAddress', 'afterData.store.detailAddress') }"><span class="label">详细地址</span><span class="value">{{ getVal(auditData, 'afterData.store.detailAddress') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': !isNewStore && isChanged('beforeData.store.contactPhone', 'afterData.store.contactPhone') }"><span class="label">联系电话</span><span class="value">{{ getVal(auditData, 'afterData.store.contactPhone') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': !isNewStore && isChanged('beforeData.store.longitude', 'afterData.store.longitude') }"><span class="label">经度</span><span class="value">{{ getVal(auditData, 'afterData.store.longitude') || '-' }}</span></div>
+                <div class="info-row" :class="{ 'is-changed': !isNewStore && isChanged('beforeData.store.latitude', 'afterData.store.latitude') }"><span class="label">纬度</span><span class="value">{{ getVal(auditData, 'afterData.store.latitude') || '-' }}</span></div>
               </div>
             </div>
           </div>
@@ -139,8 +139,8 @@
         <!-- 门店头像 -->
         <div class="section" v-if="isStore && (getVal(auditData, 'beforeData.store.avatarImg') || getVal(auditData, 'afterData.store.avatarUrl'))">
           <div class="section-title">门店头像</div>
-          <div class="compare-box">
-            <div class="compare-col">
+          <div class="compare-box" :class="{ 'single-col': isNewStore }">
+            <div class="compare-col" v-if="!isNewStore">
               <div class="col-title">修改前</div>
               <div class="avatar-box" @click="previewImage(getVal(auditData, 'beforeData.store.avatarImg'))">
                 <img v-if="getVal(auditData, 'beforeData.store.avatarImg')" :src="getVal(auditData, 'beforeData.store.avatarImg')" alt="头像">
@@ -148,7 +148,7 @@
               </div>
             </div>
             <div class="compare-col">
-              <div class="col-title">修改后</div>
+              <div class="col-title">{{ isNewStore ? '提交信息' : '修改后' }}</div>
               <div class="avatar-box" @click="previewImage(getVal(auditData, 'afterData.store.avatarUrl'))">
                 <img v-if="getVal(auditData, 'afterData.store.avatarUrl')" :src="getVal(auditData, 'afterData.store.avatarUrl')" alt="头像">
                 <span v-else class="no-img">暂无</span>
@@ -160,8 +160,8 @@
         <!-- 资质信息 -->
         <div class="section" v-if="isBusiness || isStore">
           <div class="section-title">资质信息</div>
-          <div class="compare-box">
-            <div class="compare-col">
+          <div class="compare-box" :class="{ 'single-col': isNewStore }">
+            <div class="compare-col" v-if="!isNewStore">
               <div class="col-title">修改前</div>
               <div class="cert-list">
                 <div class="cert-item">
@@ -182,7 +182,7 @@
               </div>
             </div>
             <div class="compare-col">
-              <div class="col-title">修改后</div>
+              <div class="col-title">{{ isNewStore ? '提交信息' : '修改后' }}</div>
               <div class="cert-list">
                 <div class="cert-item">
                   <span class="cert-label">营业执照</span>
@@ -207,8 +207,8 @@
         <!-- 门店照片 -->
         <div class="section" v-if="isStore">
           <div class="section-title">门店照片</div>
-          <div class="compare-box">
-            <div class="compare-col">
+          <div class="compare-box" :class="{ 'single-col': isNewStore }">
+            <div class="compare-col" v-if="!isNewStore">
               <div class="col-title">修改前</div>
               <div class="photo-list">
                 <div class="photo-item">
@@ -228,7 +228,7 @@
               </div>
             </div>
             <div class="compare-col">
-              <div class="col-title">修改后</div>
+              <div class="col-title">{{ isNewStore ? '提交信息' : '修改后' }}</div>
               <div class="photo-list">
                 <div class="photo-item">
                   <span class="photo-label">门脸照</span>
@@ -348,7 +348,8 @@ export default {
       pageTitle: '',
       isStore: false,
       isBusiness: false,
-      isProduct: false
+      isProduct: false,
+      isNewStore: false
     };
   },
   computed: {
@@ -439,6 +440,7 @@ export default {
       try {
         const res = await getAuditLogDetail(auditId);
         this.auditData = res.result || {};
+        this.normalizeStoreAuditData();
         this.setStatusInfo(this.getVal(this.auditData, 'status'));
         this.setTargetType(this.getVal(this.auditData, 'targetType'));
       } catch (error) {
@@ -447,7 +449,29 @@ export default {
       }
     },
 
+    // 兼容历史审核快照中的字段别名（detail_address/address、contactInfo、avatarImg）
+    normalizeStoreAuditData() {
+      const normalize = (store) => {
+        if (!store || typeof store !== 'object') return;
+        const address = store.detailAddress || store.detail_address || store.address || '';
+        store.detailAddress = address;
+        store.detail_address = address;
+        store.address = address;
+        const phone = store.contactPhone || store.contactInfo || '';
+        store.contactPhone = phone;
+        store.contactInfo = phone;
+        const avatar = store.avatarUrl || store.avatarImg || '';
+        store.avatarUrl = avatar;
+        store.avatarImg = avatar;
+      };
+      const after = this.getVal(this.auditData, 'afterData');
+      const before = this.getVal(this.auditData, 'beforeData');
+      if (after && after.store) normalize(after.store);
+      if (before && before.store) normalize(before.store);
+    },
+
     setTargetType(targetType) {
+      this.isNewStore = false;
       switch (targetType) {
         case 1:
           this.pageTitle = '商家入驻审核详情';
@@ -478,6 +502,13 @@ export default {
           this.isStore = false;
           this.isBusiness = false;
           this.isProduct = false;
+          break;
+        case 6:
+          this.pageTitle = '新增门店审核详情';
+          this.isStore = true;
+          this.isBusiness = false;
+          this.isProduct = false;
+          this.isNewStore = true;
           break;
         default:
           this.pageTitle = '审核记录详情';

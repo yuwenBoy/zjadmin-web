@@ -38,6 +38,7 @@
                       { label: '门店头像修改', value: 3 },
                       { label: '商品审核', value: 4 },
                       { label: '骑手审核', value: 5 },
+                      { label: '新增门店申请', value: 6 },
                     ]"
                     :key="item.value"
                     :label="item.label"
@@ -194,6 +195,9 @@
               <el-tag type="warning" v-if="scope.row.targetType === 4"
                 >商品</el-tag
               >
+              <el-tag type="info" v-if="scope.row.targetType === 6"
+                >新增门店</el-tag
+              >
             </template>
           </el-table-column>
           <el-table-column label="目标对象" prop="targetId" align="center" min-width="220" :show-overflow-tooltip="true">
@@ -205,6 +209,9 @@
               <span v-if="scope.row.targetType === 3">修改门店头像</span>
               <span v-if="scope.row.targetType === 4">
                 {{ scope.row.product ? scope.row.product.id + ' - ' + scope.row.product.productName : '商品' }}
+              </span>
+              <span v-if="scope.row.targetType === 6">
+                {{ scope.row.store ? scope.row.store.id + ' - ' + scope.row.store.storeName : '新增门店' }}
               </span>
             </template>
           </el-table-column>

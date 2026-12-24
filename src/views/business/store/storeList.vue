@@ -49,8 +49,9 @@
               <template slot-scope="scope">
                 <el-link type="info" :underline="false" @click="crud.toEdit(scope.row)">修改</el-link>
                 <el-link type="info" :underline="false" @click="remove(scope.row)">删除</el-link>
-                <el-link type="danger" v-authority="['storeList:businessApply']" v-if="scope.row.status==1" :underline="false" @click="switchStatus(scope.row,2)">暂停营业</el-link>
-                <el-link type="success" v-authority="['storeList:businessApply']" v-if="scope.row.status==2" :underline="false" @click="switchStatus(scope.row,1)">营业</el-link>
+                <el-link type="danger" v-authority="['storeList:businessApply']" v-if="scope.row.status==3" :underline="false" @click="switchStatus(scope.row,4)">暂停营业</el-link>
+                <el-link type="success" v-authority="['storeList:businessApply']" v-if="scope.row.status==4" :underline="false" @click="switchStatus(scope.row,3)">营业</el-link>
+                <el-link type="warning" v-if="scope.row.status==6" :underline="false" @click="crud.toEdit(scope.row)">修改重提</el-link>
               </template>
             </el-table-column>
           </el-table>
@@ -78,7 +79,14 @@ export default {
       return CRUD({
         title: '门店',
         url: '/store/getByCondition',
-        crudMethod: { ...curdStore }
+        crudMethod: {
+          ...curdStore,
+          // 审核驳回的新增门店，编辑保存时走「修改后重新提交审核」接口
+          edit: (data) =>
+            Number(data.status) === 6
+              ? curdStore.reapplyBranch(data)
+              : curdStore.edit(data)
+        }
       })
     },
     mixins: [presenter()],
@@ -118,7 +126,7 @@ export default {
       });
     },
     switchStatus(row,status){
-        let confirmText = status==1?'确定营业吗，操作后不可恢复':'确定暂停营业吗，暂停后将限制接单？';
+        let confirmText = status==3?'确定营业吗，操作后不可恢复':'确定暂停营业吗，暂停后将限制接单？';
         this.$msg.confirm(confirmText, {
         ok: () => {
           this.crud.delAllLoading = true;

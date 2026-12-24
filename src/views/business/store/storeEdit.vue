@@ -96,7 +96,7 @@
   </template>
   
   <script>
-  import { form } from "@crud/crud";
+  import CRUD, { form } from "@crud/crud";
   const defaultForm = {
     id: null,
     storeName: "",
@@ -129,12 +129,36 @@
             storeName: [{ required: true, message: "请输入门店名称", trigger: "blur" }],
             contactInfo: [{ required: true, message: "请输入门店联系方式", trigger: "blur" }],
             address: [{ required: true, message: "请输入门店地址", trigger: "blur" }],
-            latitude: [{ required: true, message: "请输入门店经度", trigger: "blur" }],
-            longitude: [{ required: true, message: "请输入门店纬度", trigger: "blur" }],
+            latitude: [{ required: true, message: "请输入门店纬度", trigger: "blur" }],
+            longitude: [{ required: true, message: "请输入门店经度", trigger: "blur" }],
         },
       };
     },
-    methods: {},
+    methods: {
+      // 列表接口返回 detail_address，编辑时映射到表单的 address 字段用于回显
+      [CRUD.HOOK.afterToEdit](crud, data) {
+        const address =
+          data.detail_address !== undefined && data.detail_address !== null
+            ? data.detail_address
+            : data.detailAddress !== undefined && data.detailAddress !== null
+            ? data.detailAddress
+            : data.address || "";
+        data.address = address;
+        data.detail_address = address;
+        data.detailAddress = address;
+      },
+      // 提交前同步地址字段，保证新增/编辑接口都能拿到当前表单地址
+      [CRUD.HOOK.beforeSubmit](crud) {
+        const address = crud.form.address || "";
+        crud.form.detail_address = address;
+        crud.form.detailAddress = address;
+        // 编辑表单不维护区代码，避免默认值空串覆盖库中已有的 district_code
+        if (crud.status.edit === CRUD.STATUS.PREPARED) {
+          delete crud.form.district_code;
+          delete crud.form.districtCode;
+        }
+      },
+    },
   };
   </script>
   
