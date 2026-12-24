@@ -300,13 +300,14 @@ aside {
   display: block;
 }
 
-// 分页固定底部
+// 分页固定在内容块底部，永远不被裁切
 .head-container > .content-box .pagination-container,
 .head-container > .content-box .el-pagination,
 .head-container > .pagination-container,
 .head-container > .el-pagination {
-  flex-shrink: 0;
+  flex-shrink: 0 !important;
   margin-top: 0 !important;
+  padding-top: 12px;
 }
 .components-container {
   margin: 30px 50px;

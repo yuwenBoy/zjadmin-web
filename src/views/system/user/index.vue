@@ -592,6 +592,8 @@ export default {
 <style lang="scss" scoped>
 .user-page-list {
   display: flex;
+  height: calc(100vh - 84px);
+  min-height: 0;
   padding: 15px;
   /* 树形面板容器 */
   .tree-wrapper {
@@ -600,7 +602,7 @@ export default {
     position: relative;
     width: 20%;
     flex: 0 0 20%;
-    height: calc(100vh - 120px);
+    height: 100%;
     flex-shrink: 0;
     transition: width 0.3s, flex 0.3s;
   }
@@ -614,8 +616,9 @@ export default {
   /* 树形内容区域 */
   .tree-content {
     flex: 1;
+    min-height: 0;
     overflow: auto;
-    max-height: calc(100vh - 120px);
+    max-height: 100%;
   }
 
   /* 收起按钮 */
@@ -647,6 +650,14 @@ export default {
    .right-content {
       flex: 1;
       min-width: 0;
+      min-height: 0;
+      height: 100%;
   }
+}
+
+/* 用户列表外层有 .user-page-list 的 15px 内边距，
+   让内部容器按剩余高度自适应，避免底部分页被挤出可视区 */
+.head-container {
+  height: 100%;
 }
 </style>
