@@ -50,7 +50,7 @@
           <div class="storeWapper">
             <div class="storeWapper-Item">
               <div class="text">门店地址</div>
-              <div class="describe">{{ requestStore.address || '未设置' }}</div>
+              <div class="describe">{{ requestStore.detail_address || requestStore.address || '未设置' }}</div>
             </div>
             <div class="operation" @click="modifyShopEdit">
               <span v-html="getBtnText()"></span>
@@ -506,8 +506,12 @@ export default {
   mounted() {
     const business = this.$store.state.user.user.business || {};
     const storeList = business.store || [];
+    const currentStoreId = this.$store.getters.currentStoreId;
     this.requestStore =
-      storeList.find((t) => t.isDefault == 1) || storeList[0] || {};
+      storeList.find((t) => String(t.id) === String(currentStoreId)) ||
+      storeList.find((t) => Number(t.isDefault) === 1) ||
+      storeList[0] ||
+      {};
     this.activeName = this.$route.query.name || "first";
     if (this.activeName === "second") {
       this.queryShopServingTime();

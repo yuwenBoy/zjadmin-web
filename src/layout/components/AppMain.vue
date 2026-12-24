@@ -34,7 +34,10 @@ export default {
       return this.$store.state.settings.tagsView
     },
     key() {
-      return this.$route.path
+      const user = this.$store.getters.user || {};
+      const storeId = Number(user.userType) === 2 ? this.$store.getters.currentStoreId : '';
+      // 切换当前门店时改变 router-view key，强制当前业务页面重新挂载并拉取新门店数据
+      return storeId ? `${this.$route.path}@store_${storeId}` : this.$route.path;
     },
     // 根据在线状态返回按钮样式类
     chatBtnClass() {

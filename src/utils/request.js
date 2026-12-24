@@ -49,28 +49,51 @@ service.interceptors.request.use(
       config.headers["Authorization"] = token;
     }
     config.headers["Content-Type"] = "application/json";
-    let storeId = null
-    if (store.getters.user.userType == 2 && store.getters.user.business && store.getters.user.business.store) {
-      storeId = store.getters.user.business.store.find(item => item.isDefault).id
+    const currentUser = store.getters.user || {};
+    let storeId = null;
+    if (Number(currentUser.userType) === 2) {
+      const storeList = (currentUser.business && currentUser.business.store) || [];
+      const currentId = store.getters.currentStoreId;
+      const matched = currentId
+        ? storeList.find(item => String(item.id) === String(currentId))
+        : null;
+      const targetStore =
+        matched || storeList.find(item => Number(item.isDefault) === 1) || storeList[0];
+      if (targetStore) {
+        storeId = targetStore.id;
+      }
     }
     if (storeId) {
-      if (config.method === 'get') {
-        const params = config.params || {};
-        if(config.params){
-          config.params['storeId'] = storeId
-        }
-        config.params = params;
-      } else {
-        if(typeof config.data === 'string'){
-          config.data = JSON.parse(config.data)
-        }
-        const data = config.data || {};
-        if(config.data){
-          config.data['storeId'] = storeId
-        }
-        config.data = data;
-      }
       config.headers["X-Store-Id"] = storeId;
+      const url = config.url || "";
+      // 门店管理接口本身由页面显式传 storeId，避免强制注入覆盖页面操作目标
+      const isStoreManageApi = url.indexOf("/store/") !== -1;
+      if (!isStoreManageApi) {
+        const method = (config.method || "get").toLowerCase();
+        if (method === "get" || method === "delete") {
+          const params = Object.assign({}, config.params || {});
+          if (params.storeId === undefined || params.storeId === null || params.storeId === "") {
+            params.storeId = storeId;
+          }
+          config.params = params;
+        } else if (!(config.data instanceof FormData)) {
+          let body = config.data;
+          if (typeof body === "string") {
+            try {
+              body = JSON.parse(body);
+            } catch (e) {
+              body = null;
+            }
+          }
+          if (body && typeof body === "object" && !Array.isArray(body)) {
+            const data = Object.assign({}, body);
+            if (data.storeId === undefined || data.storeId === null || data.storeId === "") {
+              data.storeId = storeId;
+            }
+            config.data = data;
+          }
+        }
+      }
     }
     if(config.showLoading === undefined || config.showLoading){
           startLoading();

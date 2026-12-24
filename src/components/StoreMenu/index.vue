@@ -1,13 +1,22 @@
  <template>
   <div class="business-store-container">
     <!-- 门店下拉选择 -->
-    <el-dropdown>
+    <el-dropdown trigger="click" @command="handleStoreCommand">
       <span class="el-dropdown-link">
-        {{ storeInfo.storeName }}<i class="el-icon-arrow-down el-icon--right"></i>
+        {{ storeInfo.storeName || '请选择门店' }}<i class="el-icon-arrow-down el-icon--right"></i>
       </span>
-      <el-dropdown-menu slot="dropdown">
-        <el-dropdown-item v-for="(item, index) in storeList" :key="index"> 
-          {{ item.storeName }} 
+      <el-dropdown-menu slot="dropdown" class="store-switch-dropdown">
+        <el-dropdown-item
+          v-for="item in storeList"
+          :key="item.id"
+          :command="item.id"
+          :class="{ 'is-active-store': String(item.id) === String(storeInfo.id) }"
+        >
+          <i
+            v-if="String(item.id) === String(storeInfo.id)"
+            class="el-icon-check"
+            style="margin-right: 6px; color: #409eff"
+          ></i>{{ item.storeName }}
         </el-dropdown-item>
       </el-dropdown-menu>
     </el-dropdown>
@@ -128,8 +137,6 @@ export default {
   name: 'StoreStatus',
   data() {
     return {
-      storeList: [],
-      storeInfo: {},
       isPopoverVisible: false,
       shopStatusViewDetail: {},
       preOrderInfo: {}, 
@@ -140,18 +147,30 @@ export default {
     };
   },
   watch: {
-    $route(route) {},
-  },
-  created() {
-    // 获取门店列表
-    this.storeList = this.$store.state.user.user.business.store || [];
-    this.storeInfo = this.storeList.find((t) => t.isDefault == 1) || {};
+    'storeInfo.id'(newId, oldId) {
+      if (newId && String(newId) !== String(oldId)) {
+        this.handlePopoverOpen();
+      }
+    },
   },
   mounted() {
     // 组件挂载时加载门店状态
     this.handlePopoverOpen();
   },
   computed: {
+    storeList() {
+      const user = this.$store.getters.user || {};
+      return (user.business && user.business.store) || [];
+    },
+    storeInfo() {
+      const currentId = this.$store.getters.currentStoreId;
+      return (
+        this.storeList.find((t) => String(t.id) === String(currentId)) ||
+        this.storeList.find((t) => Number(t.isDefault) === 1) ||
+        this.storeList[0] ||
+        {}
+      );
+    },
     // ✅ 仅保留computed中的isTodayOpen计算属性
     isTodayOpen() {
       if (!this.shopStatusClickDetail.businessTimeWeeks || !this.shopStatusClickDetail.businessTimeWeeks.length) {
@@ -198,6 +217,14 @@ export default {
     }
   },
   methods: {
+    // 切换当前门店：持久化到 Vuex/sessionStorage 并同步刷新门店状态弹层
+    handleStoreCommand(storeId) {
+      if (!storeId || String(storeId) === String(this.storeInfo.id)) return;
+      this.$store.commit('SET_CURRENT_STORE_ID', storeId);
+      this.$nextTick(() => {
+        this.handlePopoverOpen();
+      });
+    },
     // 从权限路由树按菜单标题解析完整路径（兼容嵌套菜单）
     resolveMenuFullPath(title, fallbackPath) {
       const joinPath = (base, child) =>
@@ -234,19 +261,28 @@ export default {
      * 打开popover加载数据
      */
     async handlePopoverOpen() {
+      if (!this.storeInfo || !this.storeInfo.id) {
+        this.shopStatusViewDetail = {};
+        this.preOrderInfo = {};
+        this.showMainStatus = {};
+        this.shopInfoVO = {};
+        this.shopStatusClickDetail = {};
+        return;
+      }
       try {
         // 传递门店ID给接口
         const params = { storeId: this.storeInfo.id };
         const res = await queryShopStatusViewDetail(params);
-        
+
         this.shopStatusViewDetail = res.result || {};
-        this.preOrderInfo = this.shopStatusViewDetail.shopStatusView["preOrderInfo"] || {};
-        this.showMainStatus = this.shopStatusViewDetail.shopStatusView.showMainStatus || {};
-        this.shopInfoVO = this.shopStatusViewDetail.shopInfoVO || {};
+        const shopStatusView = this.shopStatusViewDetail.shopStatusView || {};
+        this.preOrderInfo = shopStatusView.preOrderInfo || {};
+        this.showMainStatus = shopStatusView.showMainStatus || {};
+        this.shopInfoVO = this.shopStatusViewDetail.shopInfoVO || { shopName: this.storeInfo.storeName };
         this.shopStatusClickDetail = this.shopStatusViewDetail.shopStatusClickDetail || {};
-        
+
       } catch (error) {
-        this.$message.error('加载门店状态失败：' + error.message);
+        this.$message.error('加载门店状态失败：' + (error.message || '请求异常'));
       }
     },
 
@@ -313,8 +349,9 @@ export default {
             return;
         }
 
-        // 重新加载状态
+        // 重新加载状态与商家门店缓存
         await this.handlePopoverOpen();
+        this.$store.dispatch('GetInfo').catch(() => {});
         
       } catch (error) {
         if (error !== 'cancel') {

@@ -22,30 +22,30 @@
               </el-col>
             </el-row>
           </div>
-          <el-table ref="table" size="medium" :data="crud.data" stripe @selection-change="crud.selectionChangeHandler" :max-height="tableMaxHeight">
-            <el-table-column type="selection" align="center" width="55" />
-            <el-table-column type="index" label="序号" align="center" width="50" />
-            <el-table-column prop="id" label="门店ID" align="center" width="80" />
-            <el-table-column prop="storeName" label="门店名称" align="center" show-overflow-tooltip>
+          <el-table ref="table" size="medium" :data="crud.data" stripe @selection-change="crud.selectionChangeHandler">
+            <el-table-column type="selection" align="center" width="50" />
+            <el-table-column type="index" label="序号" align="center" width="55" />
+            <el-table-column prop="id" label="门店ID" align="center" width="75" />
+            <el-table-column prop="storeName" label="门店名称" width="170" align="center" show-overflow-tooltip>
             </el-table-column>
-            <el-table-column prop="contactInfo" label="门店联系方式" width="150" align="center" show-overflow-tooltip>
+            <el-table-column prop="contactInfo" label="门店联系方式" width="140" align="center" show-overflow-tooltip>
             </el-table-column>
-            <el-table-column prop="latitude" label="门店经度" align="center" show-overflow-tooltip>
+            <el-table-column prop="longitude" label="门店经度" width="115" align="center" show-overflow-tooltip>
             </el-table-column>
-            <el-table-column prop="longitude" label="门店纬度" align="center" show-overflow-tooltip>
+            <el-table-column prop="latitude" label="门店纬度" width="115" align="center" show-overflow-tooltip>
             </el-table-column>
-            <el-table-column prop="detail_address" label="门店地址" align="center" show-overflow-tooltip>
+            <el-table-column prop="detail_address" label="门店地址" width="240" align="center" show-overflow-tooltip>
             </el-table-column>
-            <el-table-column prop="status" width="120" label="门店状态" align="center">
+            <el-table-column prop="status" width="110" label="门店状态" align="center">
               <template slot-scope="scope">
                 <span>{{ $enum.storeStatus[scope.row.status] }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="createdAt" width="160" label="创建时间" align="center">
+            <el-table-column prop="createdAt" width="165" label="创建时间" align="center">
             </el-table-column>
-            <el-table-column prop="updatedAt" width="160" label="更新时间" align="center">
+            <el-table-column prop="updatedAt" width="165" label="更新时间" align="center">
             </el-table-column>
-            <el-table-column label="操作" align="left" width="120" fixed="right">
+            <el-table-column label="操作" align="center" width="145" fixed="right">
               <template slot-scope="scope">
                 <el-link type="info" :underline="false" @click="crud.toEdit(scope.row)">修改</el-link>
                 <el-link type="info" :underline="false" @click="remove(scope.row)">删除</el-link>
@@ -68,8 +68,6 @@
   import pagination from '@crud/Pagination'
   import jForm from './storeEdit';
 
-  import tableHeightMixin from '@/layout/mixin/tableHeightMixin';
-
 export default {
     components: {
       OPTOperation,
@@ -83,7 +81,7 @@ export default {
         crudMethod: { ...curdStore }
       })
     },
-    mixins: [presenter(), tableHeightMixin],
+    mixins: [presenter()],
     data() {
       return {
       }
@@ -134,6 +132,24 @@ export default {
   }
   </script>
   <style scoped>
+  /* 列表高度固定，超出只在表格内部滚动，页面本身不出现滚动条 */
+  .app-container {
+    height: calc(100vh - 84px);
+    padding-bottom: 0;
+    overflow: hidden;
+  }
+  .head-container > .content-box {
+    min-height: 0;
+  }
+  .head-container > .content-box > .el-table {
+    flex: 1;
+    min-height: 0;
+  }
+  .head-container > .content-box > .el-table >>> .el-table__body-wrapper {
+    flex: 1;
+    max-height: none !important;
+    overflow-y: auto;
+  }
   .el-form-item__label {
     text-align: right;
     vertical-align: middle;

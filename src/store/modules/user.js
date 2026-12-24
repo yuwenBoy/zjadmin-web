@@ -6,6 +6,8 @@ const user = {
         token: getToken(),
         user: {},
         roles: [],
+        // 当前选中门店ID（按窗口 sessionStorage 持久化，避免 Electron 多窗口串店）
+        currentStoreId: sessionStorage.getItem('currentStoreId') || '',
         // 第一次加载菜单时用到
         loadMenus: false
     },
@@ -16,6 +18,14 @@ const user = {
         },
         SET_USER: (state, user) => {
             state.user = user
+        },
+        SET_CURRENT_STORE_ID: (state, storeId) => {
+            state.currentStoreId = storeId || ''
+            if (storeId) {
+                sessionStorage.setItem('currentStoreId', String(storeId))
+            } else {
+                sessionStorage.removeItem('currentStoreId')
+            }
         },
         SET_ROLES: (state, roles) => {
             state.roles = roles
@@ -97,6 +107,7 @@ const user = {
 export const logOut = async (commit) => {
     commit('SET_TOKEN', '')
     commit('SET_ROLES', [])
+    commit('SET_CURRENT_STORE_ID', '')
     if (window.electronAPI) {
         const result = await window.electronAPI.removeToken()
     }
@@ -111,6 +122,15 @@ export const setUserInfo = (res, commit) => {
         commit('SET_ROLES', res.roles)
     }
     commit('SET_USER', res.user)
+    // 商家账号：当前选中门店不在门店列表中时，回退到默认门店/第一家门店
+    if (Number(res.user && res.user.userType) === 2) {
+        const stores = (res.user.business && res.user.business.store) || []
+        const current = sessionStorage.getItem('currentStoreId')
+        if (!current || !stores.some(s => String(s.id) === String(current))) {
+            const fallback = stores.find(s => Number(s.isDefault) === 1) || stores[0]
+            commit('SET_CURRENT_STORE_ID', fallback ? fallback.id : '')
+        }
+    }
 }
 
 export default user

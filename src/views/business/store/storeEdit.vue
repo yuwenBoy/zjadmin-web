@@ -51,24 +51,24 @@
               </el-form-item>
             </el-col>
           </el-row>
-        <el-row :gutter="24">
+          <el-row :gutter="24">
             <el-col :span="24">
-              <el-form-item label="门店经度" prop="latitude">
+              <el-form-item label="门店纬度" prop="latitude">
                 <el-input
                   v-model="form.latitude"
                   clearable
-                  placeholder="请输入门店经度"
+                  placeholder="请输入门店纬度"
                 />
               </el-form-item>
             </el-col>
           </el-row>
           <el-row :gutter="24">
             <el-col :span="24">
-              <el-form-item label="门店纬度" prop="longitude">
+              <el-form-item label="门店经度" prop="longitude">
                 <el-input
                   v-model="form.longitude"
                   clearable
-                  placeholder="请输入门店纬度"
+                  placeholder="请输入门店经度"
                 />
               </el-form-item>
             </el-col>
@@ -102,6 +102,15 @@
     storeName: "",
     contactInfo:"",
     address:"",
+    // 补齐编辑后新增时可能残留的字段，避免上一家门店的数据被带入新增请求
+    detail_address:"",
+    detailAddress:"",
+    district_code:"",
+    districtCode:"",
+    doorPhoto:"",
+    envPhoto:"",
+    contactPhone:"",
+    avatarUrl:"",
     latitude:'',
     longitude:'',
     status:0,
