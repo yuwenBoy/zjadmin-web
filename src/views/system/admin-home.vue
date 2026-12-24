@@ -23,7 +23,7 @@
         <div class="stat-info">
           <p class="stat-value">{{ businessCount }}</p>
           <p class="stat-label">商家总数</p>
-          <p class="stat-change positive">+12%</p>
+          <p class="stat-change">待审核 {{ pendingAuditCount }}</p>
         </div>
       </div>
       
@@ -34,7 +34,7 @@
         <div class="stat-info">
           <p class="stat-value">{{ userCount }}</p>
           <p class="stat-label">用户总数</p>
-          <p class="stat-change positive">+8.5%</p>
+          <p class="stat-change">系统账号</p>
         </div>
       </div>
       
@@ -45,7 +45,7 @@
         <div class="stat-info">
           <p class="stat-value">{{ orderCount }}</p>
           <p class="stat-label">今日订单</p>
-          <p class="stat-change positive">+15%</p>
+          <p class="stat-change">实时统计</p>
         </div>
       </div>
       
@@ -56,7 +56,7 @@
         <div class="stat-info">
           <p class="stat-value">¥{{ revenue.toLocaleString() }}</p>
           <p class="stat-label">今日营收</p>
-          <p class="stat-change positive">+23%</p>
+          <p class="stat-change">有效订单金额</p>
         </div>
       </div>
     </div>
@@ -73,7 +73,8 @@
           <a href="#" class="view-all" @click.prevent="goToBusiness">查看全部</a>
         </div>
         <div class="business-list">
-          <div class="business-item" v-for="business in pendingBusiness" :key="business.id" @click="goToBusinessDetail(business.id)">
+          <div v-if="!pendingBusiness.length" class="empty-tip">暂无待审核事项</div>
+          <div class="business-item" v-for="business in pendingBusiness" :key="business.id" @click="goToBusiness">
             <div class="business-avatar">
               <img :src="business.avatar" :alt="business.name" />
             </div>
@@ -133,9 +134,9 @@
             </div>
             <div class="quick-item" @click="goToData">
               <div class="quick-icon data">
-                <i class="el-icon-s-data"></i>
+                <i class="el-icon-shop"></i>
               </div>
-              <span>数据统计</span>
+              <span>门店管理</span>
             </div>
           </div>
         </div>
@@ -151,24 +152,24 @@
           <div class="system-stats">
             <div class="system-stat">
               <div class="stat-header">
-                <span class="stat-label">服务器</span>
-                <span class="status-badge online">正常</span>
+                <span class="stat-label">商家 / 门店</span>
+                <span class="status-badge online">实时</span>
               </div>
-              <div class="stat-detail">CPU: 23% | 内存: 45%</div>
+              <div class="stat-detail">{{ businessCount }} 家商家 | {{ storeCount }} 家门店</div>
             </div>
             <div class="system-stat">
               <div class="stat-header">
-                <span class="stat-label">数据库</span>
-                <span class="status-badge online">正常</span>
+                <span class="stat-label">待审核事项</span>
+                <span class="status-badge" :class="pendingAuditCount > 0 ? 'warning' : 'online'">{{ pendingAuditCount > 0 ? '待处理' : '已清空' }}</span>
               </div>
-              <div class="stat-detail">连接数: 12 | 响应: 15ms</div>
+              <div class="stat-detail">共 {{ pendingAuditCount }} 条待审核记录</div>
             </div>
             <div class="system-stat">
               <div class="stat-header">
-                <span class="stat-label">Redis</span>
-                <span class="status-badge online">正常</span>
+                <span class="stat-label">今日订单</span>
+                <span class="status-badge online">实时</span>
               </div>
-              <div class="stat-detail">内存: 128MB | 命中率: 98%</div>
+              <div class="stat-detail">{{ orderCount }} 笔 | 营收 ¥{{ revenue.toLocaleString() }}</div>
             </div>
           </div>
         </div>
@@ -182,7 +183,8 @@
             </h2>
           </div>
           <div class="logs-list">
-            <div class="log-item" v-for="(log, idx) in recentLogs" :key="idx">
+            <div v-if="!recentLogs.length" class="empty-tip">暂无操作记录</div>
+            <div class="log-item" v-for="(log, idx) in recentLogs" :key="idx" @click="goTo(log.route)">
               <div class="log-icon" :class="log.type">
                 <i :class="log.icon"></i>
               </div>
@@ -199,55 +201,29 @@
 </template>
 
 <script>
+import { getDashboardHome } from '@/api/dashboard'
+import { getFullImageUrl } from '@/utils/index'
+
 export default {
   name: 'AdminDashboard',
   data() {
     return {
+      loading: false,
       userName: '系统管理员',
-      businessCount: 128,
-      userCount: 3568,
-      orderCount: 1256,
-      revenue: 185600,
+      businessCount: 0,
+      userCount: 0,
+      storeCount: 0,
+      orderCount: 0,
+      revenue: 0,
+      pendingAuditCount: 0,
       greeting: '',
-      pendingBusiness: [
-        {
-          id: 1,
-          name: '美味餐厅',
-          contact: '张经理',
-          phone: '138****8888',
-          address: '北京市朝阳区建国路88号',
-          avatar: 'https://neeko-copilot.bytedance.net/api/text_to_image?prompt=restaurant%20logo%20elegant%20food&image_size=square',
-          applyTime: '10分钟前'
-        },
-        {
-          id: 2,
-          name: '鲜果超市',
-          contact: '李老板',
-          phone: '139****6666',
-          address: '上海市浦东新区陆家嘴环路100号',
-          avatar: 'https://neeko-copilot.bytedance.net/api/text_to_image?prompt=fresh%20fruit%20store%20logo%20colorful&image_size=square',
-          applyTime: '30分钟前'
-        },
-        {
-          id: 3,
-          name: '快乐零食铺',
-          contact: '王店长',
-          phone: '137****5555',
-          address: '广州市天河区珠江新城',
-          avatar: 'https://neeko-copilot.bytedance.net/api/text_to_image?prompt=cute%20snack%20shop%20logo%20candy&image_size=square',
-          applyTime: '1小时前'
-        }
-      ],
-      recentLogs: [
-        { type: 'success', icon: 'el-icon-check', text: '审核通过商家「美味餐厅」', time: '10分钟前' },
-        { type: 'warning', icon: 'el-icon-alert', text: '用户「张三」登录异常', time: '25分钟前' },
-        { type: 'info', icon: 'el-icon-edit', text: '修改系统配置参数', time: '1小时前' },
-        { type: 'success', icon: 'el-icon-plus', text: '新增管理员账户', time: '2小时前' }
-      ]
+      pendingBusiness: [],
+      recentLogs: []
     }
   },
   created() {
     this.setGreeting()
+    this.fetchHome()
   },
   methods: {
     setGreeting() {
@@ -260,29 +236,53 @@ export default {
         this.greeting = '晚上好'
       }
     },
-    goToBusiness() {
-      this.$router.push('/audit/list')
+    async fetchHome() {
+      this.loading = true
+      try {
+        const res = await getDashboardHome()
+        const data = (res && res.result) || {}
+        const user = this.$store.state.user.user || {}
+        this.userName = user.cname || user.nickName || user.nick_name || user.username || '系统管理员'
+        this.businessCount = Number(data.businessCount || 0)
+        this.userCount = Number(data.userCount || 0)
+        this.storeCount = Number(data.storeCount || 0)
+        this.orderCount = Number(data.orderCount || 0)
+        this.revenue = Number(data.revenue || 0)
+        this.pendingAuditCount = Number(data.pendingAuditCount || 0)
+        this.pendingBusiness = (data.pendingBusiness || []).map(item => ({
+          ...item,
+          avatar: getFullImageUrl(item.avatar)
+        }))
+        this.recentLogs = data.recentLogs || []
+      } catch (error) {
+        this.$message.error('首页数据加载失败，请稍后重试')
+      } finally {
+        this.loading = false
+      }
     },
-    goToBusinessDetail(id) {
-      this.$router.push('/system/business/detail/' + id)
+    goTo(route) {
+      if (route) this.$router.push(route)
+    },
+    goToBusiness() {
+      this.goTo('/audit/list')
     },
     goToUsers() {
-      this.$router.push('/system/user')
+      this.goTo('/system/user')
     },
     goToOrders() {
-      this.$router.push('/system/order')
+      this.goTo('/processing')
     },
     goToRevenue() {
-      this.$router.push('/system/data')
+      this.goTo('/processing')
     },
     goToLogs() {
-      this.$router.push('/system/logs')
+      this.goTo('/monitor/log')
     },
     goToSettings() {
-      this.$router.push('/system/settings')
+      this.goTo('/system/module')
     },
     goToData() {
-      this.$router.push('/system/data')
+      this.goTo('/store/storeList')
     }
   }
 }
@@ -681,6 +681,11 @@ export default {
             background: #fff1f0;
             color: #f56c6c;
           }
+
+          &.warning {
+            background: #fff7e6;
+            color: #e6a23c;
+          }
         }
       }
 
@@ -759,6 +764,13 @@ export default {
       }
     }
   }
+}
+
+.empty-tip {
+  padding: 30px 0;
+  text-align: center;
+  font-size: 13px;
+  color: #909399;
 }
 
 /* 响应式设计 */

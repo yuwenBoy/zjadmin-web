@@ -47,7 +47,7 @@
               <span>{{ parseTime(scope.row.pubdate) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" align="left" width="170">
+          <el-table-column label="操作" align="left" width="170" fixed="right">
             <template slot-scope="scope">
               <el-link type="info" :underline="false" @click="remove(scope.row)">删除</el-link>
               <el-link type="info" :underline="false" @click="$router.push({path:'/news/news/detail',query:{id:scope.row.id}})">查看</el-link>

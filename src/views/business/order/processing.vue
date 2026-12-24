@@ -336,6 +336,12 @@ export default {
     }
   },
   created() {
+    // 支持从首页待办带 status 参数跳转，自动定位对应状态 tab
+    const queryStatus = this.$route.query && this.$route.query.status;
+    const validStatuses = ["all", "0", "1", "2", "3", "4", "5", "6,7"];
+    if (queryStatus !== undefined && validStatuses.includes(String(queryStatus))) {
+      this.activeStatus = String(queryStatus);
+    }
     this.fetchOrders();
     this.fetchStatistics();
     // 监听刷新订单列表事件（来自订单推送组件）
@@ -619,25 +625,27 @@ export default {
 </script>
 
 <style scoped>
-/* 与审核列表保持统一的页面容器与内容块 */
+/* 与审核列表保持统一的页面容器与内容块，页面高度固定、表格内部滚动 */
 .app-container {
-  min-height: calc(100vh - 84px);
-  height: auto;
+  height: calc(100vh - 84px);
+  overflow: hidden;
   background: #f5f7fa;
   padding: 0;
 }
 
 .head-container {
   max-width: none;
-  height: auto;
-  display: block;
+  height: calc(100% - 28px);
+  display: flex;
+  flex-direction: column;
   margin: 12px 16px 16px;
 }
 
 .head-container > .content-box {
-  height: auto;
-  display: block;
-  overflow: visible;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .content-box {
@@ -654,17 +662,23 @@ export default {
   border-radius: 0;
 }
 
-/* 覆盖全局 flex 撑满视口规则，表格按内容自然高度展示 */
+/* 表格占满剩余高度，表头固定，超出部分在表格内部滚动 */
 .head-container > .content-box > .el-table {
-  flex: none !important;
-  display: block !important;
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column;
   min-height: 0;
 }
 
+.head-container > .content-box > .el-table >>> .el-table__header-wrapper {
+  flex-shrink: 0;
+}
+
 .head-container > .content-box > .el-table >>> .el-table__body-wrapper {
-  flex: none !important;
+  flex: 1 !important;
+  min-height: 0;
   max-height: none !important;
-  overflow-y: visible;
+  overflow-y: auto;
 }
 
 /* 操作区域与状态标签 */
@@ -689,6 +703,7 @@ export default {
 }
 
 .action-section {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   padding: 12px 16px;
@@ -828,8 +843,9 @@ export default {
   border-color: #409eff;
 }
 
-/* 分页容器样式 */
+/* 分页容器样式（固定在内容块底部） */
 .pagination-container {
+  flex-shrink: 0;
   display: flex;
   justify-content: flex-end;
   align-items: center;

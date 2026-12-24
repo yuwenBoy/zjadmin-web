@@ -36,7 +36,7 @@
                       width="145"
                       />
                       <!--   编辑与删除   -->
-                      <el-table-column label="操作" align="left" width="80">
+                      <el-table-column label="操作" align="left" width="80" fixed="right">
                       <template slot-scope="scope">
                           <el-link
                           type="info"

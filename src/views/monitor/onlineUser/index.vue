@@ -306,7 +306,7 @@
         <el-table-column
           label="操作"
           width="80"
-          align="center"
+          align="center" fixed="right"
         >
           <template slot-scope="scope">
             <el-button

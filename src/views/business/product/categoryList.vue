@@ -50,7 +50,7 @@
                     <el-table-column label="排序" prop="sort" width="130" align="center" />
                     <el-table-columnprop="createdAt" label="创建时间" width="145"/>
                     <!--   编辑与删除   -->
-                    <el-table-column label="操作" align="left" width="300">
+                    <el-table-column label="操作" align="left" width="300" fixed="right">
                       <template slot-scope="scope">
                         <el-link type="info" :underline="false" @click="addChilder(scope.row)" >新增子级</el-link>
                         <el-link type="info" :underline="false" @click="crud.toEdit(scope.row)">编辑</el-link>

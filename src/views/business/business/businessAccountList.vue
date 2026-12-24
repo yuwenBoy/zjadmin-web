@@ -49,7 +49,7 @@
             />
             <el-table-column prop="createdAt" label="提交时间" width="145" /> 
             <!--   编辑与删除   -->
-            <el-table-column label="操作" width="120px" align="left">
+            <el-table-column label="操作" width="120px" align="left" fixed="right">
               <template>
                 <el-link
                   type="info"

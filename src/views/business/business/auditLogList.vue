@@ -278,7 +278,7 @@
             </template>
           </el-table-column>
           <!-- 操作 -->
-          <el-table-column label="操作" width="100px" align="center">
+          <el-table-column label="操作" width="100px" align="center" fixed="right">
             <template slot-scope="scope">
               <el-button
                 size="mini"
@@ -577,25 +577,28 @@ export default {
 </script>
 
 <style scoped>
+/* 页面高度固定，超出部分在表格内部滚动 */
 .app-container {
-  min-height: calc(100vh - 84px);
-  height: auto;
+  height: calc(100vh - 84px);
+  overflow: hidden;
   background: #f5f7fa;
   padding: 0;
 }
 
-/* 覆盖全局撑满视口的高度规则，让列表区域贴合内容，并留出四周外边距 */
 .head-container {
   max-width: none;
-  height: auto;
-  display: block;
+  height: calc(100% - 28px);
+  display: flex;
+  flex-direction: column;
   margin: 12px 16px 16px;
 }
 
 .head-container > .content-box {
-  height: auto;
-  display: block;
-  overflow: visible;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .content-box {
@@ -613,12 +616,26 @@ export default {
 }
 
 .head-container > .content-box > .el-table {
-  flex: none;
-  display: block;
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.head-container > .content-box > .el-table >>> .el-table__header-wrapper {
+  flex-shrink: 0;
+}
+
+.head-container > .content-box > .el-table >>> .el-table__body-wrapper {
+  flex: 1 !important;
+  min-height: 0;
+  max-height: none !important;
+  overflow-y: auto;
 }
 
 /* 搜索区域 */
 .search-section {
+  flex-shrink: 0;
   padding: 12px 16px;
   border-bottom: 1px solid #f0f0f0;
   background: #fff;
@@ -707,6 +724,7 @@ export default {
 
 /* 批量操作栏 */
 .batch-toolbar {
+  flex-shrink: 0;
   display: flex;
   justify-content: flex-start;
   align-items: center;
@@ -874,6 +892,7 @@ export default {
 
 /* 分页容器样式 */
 .pagination-container {
+  flex-shrink: 0;
   display: flex;
   justify-content: flex-end;
   align-items: center;

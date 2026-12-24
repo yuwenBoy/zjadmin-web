@@ -107,7 +107,7 @@
                 align="center"
               />
               <!--   编辑与删除   -->
-              <el-table-column label="操作" align="left" width="100">
+              <el-table-column label="操作" align="left" width="100" fixed="right">
                 <template slot-scope="scope">
                   <el-link
                     v-authority="['business:edit']"

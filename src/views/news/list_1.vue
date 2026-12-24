@@ -45,7 +45,7 @@
               <span>{{ parseTime(scope.row.pubdate) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" align="left" width="170">
+          <el-table-column label="操作" align="left" width="170" fixed="right">
             <template slot-scope="scope">
               <!-- 审核不通过才可以撤回 -->
               <el-link v-if="scope.row.status == 2" v-authority="['news:cancelApply']" type="info" :underline="false" @click="apply(0,scope.row)">撤销</el-link>

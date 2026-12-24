@@ -74,7 +74,7 @@
               width="160"
             />
             <!--   编辑与删除   -->
-            <el-table-column label="操作" width="100px" align="left">
+            <el-table-column label="操作" width="100px" align="left" fixed="right">
               <template slot-scope="scope">
                 <el-link
                   type="info"

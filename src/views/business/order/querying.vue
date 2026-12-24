@@ -325,16 +325,55 @@ export default {
 };
 </script>
 <style scoped>
+/* 页面高度固定，超出部分在表格内部滚动 */
 .querying-container {
+  height: calc(100vh - 84px);
   background-color: #ffffff;
-  margin-top: 20px;
+  margin-top: 0;
+  padding: 15px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.querying-container >>> .el-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.querying-container >>> .el-card__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   padding: 15px;
 }
-.search-form {
-  margin-bottom: 20px;
+.querying-container .search-form {
+  flex-shrink: 0;
+  margin-bottom: 16px;
+}
+.querying-container >>> .el-table {
+  flex: 1;
+  min-height: 0;
+  max-height: none !important;
+  display: flex;
+  flex-direction: column;
+}
+.querying-container >>> .el-table__header-wrapper {
+  flex-shrink: 0;
+}
+.querying-container >>> .el-table__body-wrapper {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 .pagination-container {
-  margin-top: 20px;
+  flex-shrink: 0;
+  margin-top: 0;
+  padding-top: 14px;
   text-align: right;
 }
 

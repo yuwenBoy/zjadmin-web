@@ -27,7 +27,7 @@
         <div class="stat-info">
           <p class="stat-value">{{ todayOrders }}</p>
           <p class="stat-label">今日订单</p>
-          <p class="stat-change positive">+12%</p>
+          <p class="stat-change">实时统计</p>
         </div>
       </div>
       
@@ -38,7 +38,7 @@
         <div class="stat-info">
           <p class="stat-value">¥{{ todaySales.toLocaleString() }}</p>
           <p class="stat-label">今日销售额</p>
-          <p class="stat-change positive">+8.5%</p>
+          <p class="stat-change">有效订单金额</p>
         </div>
       </div>
       
@@ -49,18 +49,18 @@
         <div class="stat-info">
           <p class="stat-value">{{ productCount }}</p>
           <p class="stat-label">在售商品</p>
-          <p class="stat-change">328款</p>
+          <p class="stat-change">当前门店</p>
         </div>
       </div>
       
-      <div class="stat-card" @click="goToStore">
+      <div class="stat-card" @click="goToOrder">
         <div class="stat-icon visitors">
-          <i class="el-icon-user"></i>
+          <i class="el-icon-bell"></i>
         </div>
         <div class="stat-info">
-          <p class="stat-value">{{ visitors }}</p>
-          <p class="stat-label">今日访客</p>
-          <p class="stat-change positive">+23%</p>
+          <p class="stat-value">{{ pendingCount }}</p>
+          <p class="stat-label">待处理订单</p>
+          <p class="stat-change">待接单 / 备货 / 配送</p>
         </div>
       </div>
     </div>
@@ -77,6 +77,7 @@
           <a href="#" class="view-all" @click.prevent="goToOrder">查看全部</a>
         </div>
         <div class="order-list">
+          <div v-if="!recentOrders.length" class="empty-tip">暂无订单</div>
           <div class="order-item" v-for="order in recentOrders" :key="order.id" @click="goToOrderDetail(order.id)">
             <div class="order-header">
               <span class="order-no">订单号：{{ order.orderNo }}</span>
@@ -115,7 +116,7 @@
               <div class="quick-icon product">
                 <i class="el-icon-plus"></i>
               </div>
-              <span>新增商品</span>
+              <span>商品管理</span>
             </div>
             <div class="quick-item" @click="goToCategory">
               <div class="quick-icon category">
@@ -123,17 +124,17 @@
               </div>
               <span>商品分类</span>
             </div>
-            <div class="quick-item" @click="goToPromotion">
+            <div class="quick-item" @click="goToOrder">
               <div class="quick-icon promotion">
-                <i class="el-icon-tag"></i>
+                <i class="el-icon-s-order"></i>
               </div>
-              <span>营销活动</span>
+              <span>订单处理</span>
             </div>
-            <div class="quick-item" @click="goToCoupon">
+            <div class="quick-item" @click="goTo('/store/storeList')">
               <div class="quick-icon coupon">
-                <i class="el-icon-ticket"></i>
+                <i class="el-icon-shop"></i>
               </div>
-              <span>优惠券</span>
+              <span>门店列表</span>
             </div>
             <div class="quick-item" @click="goToStore">
               <div class="quick-icon store">
@@ -141,11 +142,11 @@
               </div>
               <span>店铺设置</span>
             </div>
-            <div class="quick-item" @click="goToData">
+            <div class="quick-item" @click="goTo('/business/businessAccountList')">
               <div class="quick-icon data">
-                <i class="el-icon-s-data"></i>
+                <i class="el-icon-user"></i>
               </div>
-              <span>数据中心</span>
+              <span>账户信息</span>
             </div>
           </div>
         </div>
@@ -160,12 +161,12 @@
           </div>
           <div class="store-info">
             <div class="store-avatar">
-              <img :src="storeAvatar" alt="店铺头像" />
+              <img :src="avatarUrl" alt="店铺头像" />
             </div>
             <div class="store-detail">
               <h3 class="store-name">{{ storeName }}</h3>
-              <p class="store-level">店铺等级：{{ storeLevel }}</p>
-              <p class="store-rating">评分：<span class="rating-value">{{ storeRating }}</span>分</p>
+              <p class="store-level">门店编号：{{ storeId || '-' }}</p>
+              <p class="store-rating">今日订单：<span class="rating-value">{{ todayOrders }}</span> 笔</p>
             </div>
           </div>
           <div class="store-stats">
@@ -174,12 +175,12 @@
               <p class="stat-name">累计订单</p>
             </div>
             <div class="store-stat">
-              <p class="stat-num">{{ storeFans }}</p>
-              <p class="stat-name">店铺粉丝</p>
+              <p class="stat-num">{{ productCount }}</p>
+              <p class="stat-name">在售商品</p>
             </div>
             <div class="store-stat">
-              <p class="stat-num">{{ storeRating }}%</p>
-              <p class="stat-name">好评率</p>
+              <p class="stat-num">{{ pendingCount }}</p>
+              <p class="stat-name">待处理</p>
             </div>
           </div>
           <button class="edit-store-btn" @click="goToStore">
@@ -198,7 +199,8 @@
             </h2>
           </div>
           <div class="todo-list">
-            <div class="todo-item" v-for="(todo, idx) in todoList" :key="idx">
+            <div v-if="!todoList.length" class="empty-tip">暂无待办事项</div>
+            <div class="todo-item" v-for="(todo, idx) in todoList" :key="idx" @click="goTo(todo.route)">
               <div class="todo-dot" :class="todo.type"></div>
               <div class="todo-content">
                 <p class="todo-title">{{ todo.title }}</p>
@@ -214,82 +216,36 @@
 </template>
 
 <script>
+import { getDashboardHome } from '@/api/dashboard'
+import { getFullImageUrl } from '@/utils/index'
+
 export default {
   name: 'BusinessDashboard',
   data() {
     return {
-      storeName: '快乐零食铺',
-      storeAvatar: 'https://neeko-copilot.bytedance.net/api/text_to_image?prompt=cute%20cartoon%20snack%20shop%20logo%20with%20colorful%20candy%20and%20chips&image_size=square',
-      storeLevel: '钻石店铺',
-      storeRating: 4.9,
-      storeOrders: 12580,
-      storeFans: 8650,
-      todayOrders: 156,
-      todaySales: 28560,
-      productCount: 156,
-      visitors: 1238,
+      loading: false,
+      storeId: null,
+      storeName: '当前门店',
+      storeAvatar: '',
+      todayOrders: 0,
+      todaySales: 0,
+      productCount: 0,
+      pendingCount: 0,
+      storeOrders: 0,
       greeting: '',
-      todoCount: 3,
-      todoList: [
-        { title: '待发货订单', time: '刚刚', type: 'warning', num: '3' },
-        { title: '待处理售后', time: '5分钟前', type: 'danger', num: '2' },
-        { title: '商品库存不足', time: '1小时前', type: 'info', num: '8' }
-      ],
-      recentOrders: [
-        {
-          id: 1,
-          orderNo: 'DD20240115001',
-          status: '待发货',
-          statusClass: 'pending',
-          totalQty: 2,
-          amount: 68.8,
-          time: '10分钟前',
-          products: [
-            { name: '薯片大礼包', spec: '原味/500g', quantity: 1, image: 'https://neeko-copilot.bytedance.net/api/text_to_image?prompt=potato%20chips%20snack%20package%20orange%20color&image_size=square' },
-            { name: '可乐饮料', spec: '500ml/瓶', quantity: 1, image: 'https://neeko-copilot.bytedance.net/api/text_to_image?prompt=cola%20drink%20bottle%20red%20color&image_size=square' }
-          ]
-        },
-        {
-          id: 2,
-          orderNo: 'DD20240115002',
-          status: '已完成',
-          statusClass: 'success',
-          totalQty: 1,
-          amount: 35.5,
-          time: '30分钟前',
-          products: [
-            { name: '坚果礼盒', spec: '混合口味/1kg', quantity: 1, image: 'https://neeko-copilot.bytedance.net/api/text_to_image?prompt=mixed%20nuts%20gift%20box%20elegant&image_size=square' }
-          ]
-        },
-        {
-          id: 3,
-          orderNo: 'DD20240115003',
-          status: '待付款',
-          statusClass: 'warning',
-          totalQty: 3,
-          amount: 128.0,
-          time: '1小时前',
-          products: [
-            { name: '巧克力饼干', spec: '200g/盒', quantity: 3, image: 'https://neeko-copilot.bytedance.net/api/text_to_image?prompt=chocolate%20cookies%20box%20delicious&image_size=square' }
-          ]
-        },
-        {
-          id: 4,
-          orderNo: 'DD20240115004',
-          status: '配送中',
-          statusClass: 'info',
-          totalQty: 1,
-          amount: 45.0,
-          time: '2小时前',
-          products: [
-            { name: '进口糖果', spec: '什锦口味/300g', quantity: 1, image: 'https://neeko-copilot.bytedance.net/api/text_to_image?prompt=colorful%20candy%20assorted%20sweet&image_size=square' }
-          ]
-        }
-      ]
+      todoCount: 0,
+      todoList: [],
+      recentOrders: []
+    }
+  },
+  computed: {
+    avatarUrl() {
+      return getFullImageUrl(this.storeAvatar)
     }
   },
   created() {
     this.setGreeting()
+    this.fetchHome()
   },
   methods: {
     setGreeting() {
@@ -302,29 +258,51 @@ export default {
         this.greeting = '晚上好'
       }
     },
-    goToOrder() {
-      this.$router.push('/business/order/processing')
+    async fetchHome() {
+      this.loading = true
+      try {
+        const res = await getDashboardHome()
+        const data = (res && res.result) || {}
+        this.storeId = data.storeId || null
+        this.storeName = data.storeName || '当前门店'
+        this.storeAvatar = data.storeAvatar || ''
+        this.todayOrders = Number(data.todayOrders || 0)
+        this.todaySales = Number(data.todaySales || 0)
+        this.productCount = Number(data.productCount || 0)
+        this.pendingCount = Number(data.pendingCount || 0)
+        this.storeOrders = Number(data.storeOrders || 0)
+        this.todoList = data.todoList || []
+        this.todoCount = Number(data.todoCount || 0)
+        this.recentOrders = (data.recentOrders || []).map(order => ({
+          ...order,
+          products: (order.products || []).map(product => ({
+            ...product,
+            image: getFullImageUrl(product.image)
+          }))
+        }))
+      } catch (error) {
+        this.$message.error('首页数据加载失败，请稍后重试')
+      } finally {
+        this.loading = false
+      }
     },
-    goToOrderDetail(orderId) {
-      this.$router.push('/business/order/processing')
+    goTo(route) {
+      if (route) this.$router.push(route)
+    },
+    goToOrder() {
+      this.goTo('/processing')
+    },
+    goToOrderDetail() {
+      this.goToOrder()
     },
     goToProduct() {
-      this.$router.push('/business/product')
+      this.goTo('/product/index')
     },
     goToCategory() {
-      this.$router.push('/business/product/categoryList')
-    },
-    goToPromotion() {
-      this.$router.push('/business/product')
-    },
-    goToCoupon() {
-      this.$router.push('/business/product')
+      this.goTo('/product/categoryList')
     },
     goToStore() {
-      this.$router.push('/business/store/info')
-    },
-    goToData() {
-      this.$router.push('/business/store/info')
+      this.goTo('/store/info')
     }
   }
 }
@@ -595,6 +573,11 @@ export default {
         &.info {
           background: #e6f7ff;
           color: #409eff;
+        }
+
+        &.closed {
+          background: #f4f4f5;
+          color: #909399;
         }
       }
     }
@@ -899,6 +882,13 @@ export default {
       }
     }
   }
+}
+
+.empty-tip {
+  padding: 30px 0;
+  text-align: center;
+  font-size: 13px;
+  color: #909399;
 }
 
 /* 响应式设计 */

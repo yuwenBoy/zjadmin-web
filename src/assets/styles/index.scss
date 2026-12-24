@@ -235,52 +235,69 @@ aside {
 
 //main-container全局样式
 .app-container {
-  padding: 0px 10px 30px 10px;
+  padding: 0px 10px 0px 10px;
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
 }
 
-// 全局表格布局：让表格+分页容器撑满右侧区域
-// 使用简单方案：给容器设置固定高度，表格内部滚动
+// 全局表格布局：所有列表页固定高度，超出部分只在表格内部滚动
+// 容器高度 = 视口高度 - 导航栏(50) - 标签页(34)
 .head-container {
-  height: calc(100vh - 84px); // 减去导航栏(50) + 标签页(34)
+  height: calc(100vh - 84px);
   display: flex;
   flex-direction: column;
 }
 
 .head-container > .content-box {
   height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-// 提示条固定
-.head-container .page-tip {
-  flex-shrink: 0;
-}
-
-// text.item 固定（搜索区域）
+// 提示条、搜索区等非表格区域固定不压缩
+.head-container .page-tip,
 .head-container > .content-box > .text.item,
-.head-container > .content-box > .text {
+.head-container > .content-box > .text,
+.head-container > .content-box > .action-section,
+.head-container > .content-box > .search-section,
+.head-container > .content-box > .batch-toolbar {
   flex-shrink: 0;
 }
 
-// 表格填充剩余空间（el-table 可能是 content-box 的直接子元素）
-.head-container > .content-box > .el-table,
-.head-container > .content-box > .text.item > .el-table,
-.head-container > .content-box > .text > .el-table {
+// 中间布局容器透传剩余高度（el-row / el-col 等包裹表格的情况）
+.head-container > .content-box > .el-row,
+.head-container > .content-box > .el-row > .el-col {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+// 表格填充剩余空间，表头固定，body 内部滚动
+.head-container > .content-box .el-table {
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  
+
+  .el-table__header-wrapper {
+    flex-shrink: 0;
+  }
   .el-table__body-wrapper {
     flex: 1;
+    min-height: 0;
     max-height: none !important;
     overflow-y: auto;
   }
+}
+
+// 展开行内的子表格保持自然高度，不参与外部伸缩
+.head-container > .content-box .el-table__body-wrapper .el-table {
+  flex: none;
+  display: block;
 }
 
 // 分页固定底部
@@ -289,7 +306,7 @@ aside {
 .head-container > .pagination-container,
 .head-container > .el-pagination {
   flex-shrink: 0;
-  margin-top: 16px !important;
+  margin-top: 0 !important;
 }
 .components-container {
   margin: 30px 50px;

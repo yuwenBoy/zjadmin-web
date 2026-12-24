@@ -351,7 +351,7 @@
                                     </template>
                                 </el-table-column>
                                 <!--   编辑与删除 -->
-                                <el-table-column label="操作" width="130" align="left">
+                                <el-table-column label="操作" width="130" align="left" fixed="right">
                                     <template slot-scope="scope">
                                         <div class="row-actions">
                                             <div class="row-shelf-line">
