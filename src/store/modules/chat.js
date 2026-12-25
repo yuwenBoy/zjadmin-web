@@ -71,6 +71,13 @@ const mutations = {
       message.senderAvatar = getFullImageUrl(message.senderAvatar, Avatar);
     state.messages.push(message);
   },
+  REPLACE_MESSAGE(state, { oldId, message }) {
+    const index = state.messages.findIndex(m => m.id === oldId);
+    if (index === -1) return;
+    message.senderAvatar = getFullImageUrl(message.senderAvatar, Avatar);
+    // 保留本地消息已有字段（如 isAutoReply），用服务端回执补齐 id/createdAt/status 等
+    state.messages.splice(index, 1, { ...state.messages[index], ...message });
+  },
   SET_MESSAGES(state, messages) {
     state.messages = messages;
   },
@@ -324,9 +331,11 @@ const actions = {
       // 如果当前用户是忙碌状态，自动回复
       // 商家账号的忙碌/打烊自动回复由后端 message_auto_reply 统一发送，前端仅处理平台客服等非商家账号，避免重复回复
       if (isIncoming && state.currentUserStatus === 'busy') {
-        const currentUser = Vue.prototype.$store ? Vue.prototype.$store.state.user.user : null;
+        const currentUser = (rootState.user && rootState.user.user) || null;
         const isMerchantAccount = !!(currentUser && (
           Number(currentUser.userType) === 2 ||
+          Number(currentUser.user_type) === 2 ||
+          currentUser.business_id ||
           (currentUser.business && currentUser.business.id)
         ));
         if (!isMerchantAccount) {
@@ -532,11 +541,22 @@ const actions = {
       }, 1000);
       
       if (state.currentChat) {
-        // 检查是否已经存在相同的消息（避免重复添加，比如自动回复消息）
-        const exists = state.messages.find(m => m.id === message.id || 
-          (m.senderId === message.senderId && m.content === message.content && m.createdAt === message.createdAt));
-        if (!exists) {
-          commit("ADD_MESSAGE", message);
+        // 本地乐观渲染的自动回复消息（id 形如 auto_xxx）收到服务端回执后直接用服务端消息替换，避免出现两条
+        const localAutoReply = state.messages.find(m =>
+          typeof m.id === 'string' &&
+          m.id.startsWith('auto_') &&
+          Number(m.senderId) === Number(message.senderId) &&
+          m.content === message.content
+        );
+        if (localAutoReply) {
+          commit("REPLACE_MESSAGE", { oldId: localAutoReply.id, message });
+        } else {
+          // 检查是否已经存在相同的消息（避免重复添加）
+          const exists = state.messages.find(m => m.id === message.id || 
+            (m.senderId === message.senderId && m.content === message.content && m.createdAt === message.createdAt));
+          if (!exists) {
+            commit("ADD_MESSAGE", message);
+          }
         }
       }
     });
