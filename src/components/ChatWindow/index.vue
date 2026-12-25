@@ -581,11 +581,19 @@ export default {
         playNotifySound('delivery');
       }
     },
+    // 商家身份判断口径与 chat.js/后端 maybeSendAutoReply 保持一致
+    isMerchantUser() {
+      const user = this.user;
+      return !!(user && (
+        Number(user.userType) === 2 ||
+        Number(user.user_type) === 2 ||
+        user.business_id ||
+        (user.business && user.business.id)
+      ));
+    },
     // 从服务端加载商家的忙碌/打烊自动回复文案
     async loadAutoReplyFromServer() {
-      const user = this.user;
-      const isMerchant = user && (Number(user.userType) === 2 || (user.business && user.business.id));
-      if (!isMerchant) return;
+      if (!this.isMerchantUser()) return;
       try {
         const res = await getAutoReplyConfig();
         const data = res && res.result ? res.result : res;
@@ -601,9 +609,7 @@ export default {
     },
     // 将自动回复文案同步到服务端（商家生效）
     async syncAutoReplyToServer(payload) {
-      const user = this.user;
-      const isMerchant = user && (Number(user.userType) === 2 || (user.business && user.business.id));
-      if (!isMerchant) {
+      if (!this.isMerchantUser()) {
         this.$message.success('保存成功');
         return;
       }
