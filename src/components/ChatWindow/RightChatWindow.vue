@@ -10,7 +10,6 @@
             <span class="contact-status" :class="contactOnlineStatus">
               {{ contactStatusText }}
             </span>
-            <span class="status-divider">|</span>
             <span class="connection-status" :class="connectionStatusClass">
               <i class="el-icon-circle"></i>
               {{ connectionStatusText }}
@@ -19,15 +18,9 @@
         </div>
       </div>
       <div class="header-actions">
-        <el-button type="text" icon="el-icon-phone" @click="handleVoiceCall" title="语音通话">
-          <i class="el-icon-phone"></i>
-        </el-button>
-        <el-button type="text" icon="el-icon-video-camera" @click="handleVideoCall" title="视频通话">
-          <i class="el-icon-video-camera"></i>
-        </el-button>
-        <el-button type="text" icon="el-icon-more" @click="toggleMoreMenu" title="更多">
-          <i class="el-icon-more"></i>
-        </el-button>
+        <el-button type="text" icon="el-icon-phone" @click="handleVoiceCall" title="语音通话"></el-button>
+        <el-button type="text" icon="el-icon-video-camera" @click="handleVideoCall" title="视频通话"></el-button>
+        <el-button type="text" icon="el-icon-more" @click="toggleMoreMenu" title="更多"></el-button>
       </div>
       <!-- 更多菜单 -->
       <div class="more-menu" v-if="showMoreMenu">
@@ -75,6 +68,7 @@
               :class="{ 'sent': msg.senderId === user.id, 'received': msg.senderId !== user.id }"
               @contextmenu.prevent="showMessageMenu($event, msg)"
             >
+              <span class="message-store-tag" v-if="msg.storeName">{{ msg.storeName }}</span>
               <span class="message-text">{{ msg.content }}</span>
             </div>
             <div class="message-meta" v-if="msg.senderId === user.id">
@@ -122,6 +116,21 @@
           <el-button type="text" @click="toggleQuickReply" class="tool-btn">
             <i class="el-icon-edit"></i>
           </el-button>
+          <el-select
+            v-if="showStoreSelector"
+            v-model="selectedStoreId"
+            size="mini"
+            class="store-select"
+            placeholder="选择发送门店"
+          >
+            <el-option label="不指定门店（发给商家账号）" :value="''"></el-option>
+            <el-option
+              v-for="store in contactStores"
+              :key="store.id"
+              :label="store.storeName"
+              :value="store.id"
+            ></el-option>
+          </el-select>
         </div>
       </div>
 
@@ -212,17 +221,20 @@ export default {
       contextMenuMessage: null,
       replyingMessage: null,
       statusSyncTimer: null,
+      selectedStoreId: "",
     };
   },
   computed: {
     ...mapState("chat", ["messages", "currentContact", "contactList", "userStatus", "isConnected"]),
     ...mapGetters(["user"]),
     contactOnlineStatus() {
-      const status = this.userStatus[this.currentContact.id];
+      const contact = this.currentContact || {};
+      const status = this.userStatus[contact.id] || contact.online_status;
       return status || "offline";
     },
     contactStatusText() {
-      const status = this.userStatus[this.currentContact.id];
+      const contact = this.currentContact || {};
+      const status = this.userStatus[contact.id] || contact.online_status;
       switch (status) {
         case "online":
           return "在线";
@@ -243,6 +255,15 @@ export default {
       if (!contact) return '';
       // 默认显示 name
       return contact.name || contact.nick_name || '未知';
+    },
+    contactStores() {
+      const contact = this.currentContact || {};
+      return Array.isArray(contact.stores) ? contact.stores : [];
+    },
+    showStoreSelector() {
+      const user = this.user || {};
+      const contact = this.currentContact || {};
+      return Number(user.userType) === 1 && Number(contact.user_type) === 2 && this.contactStores.length > 0;
     },
   },
   mounted() {
@@ -265,9 +286,21 @@ export default {
       this.$store.state.chat.socket.emit("join_room", "group_" + this.currentContact.id);
     }
 
+    // 进入会话时主动查询对方最新在线状态
+    this.$store.dispatch("chat/requestUserStatus", this.currentContact.id);
+
     const savedBg = localStorage.getItem("chatBackground");
     if (savedBg) {
       this.chatBackground = savedBg;
+    } else {
+      try {
+        const saved = JSON.parse(localStorage.getItem("chatSettings") || "{}");
+        if (saved.currentBackground) {
+          this.chatBackground = saved.currentBackground;
+        }
+      } catch (e) {
+        // 忽略解析失败，沿用默认背景
+      }
     }
 
     // 定时同步消息状态（每5秒检查一次未确认的消息）
@@ -276,12 +309,21 @@ export default {
     }, 5000);
   },
   watch: {
+    "currentContact.id"(newId, oldId) {
+      if (newId && newId !== oldId) {
+        this.selectedStoreId = "";
+        this.$store.dispatch("chat/requestUserStatus", newId);
+      }
+    },
     isConnected(newVal, oldVal) {
       if (oldVal !== undefined) {
         if (!newVal) {
           this.$message.warning('连接已断开，正在尝试重连...');
         } else {
           this.$message.success('连接已恢复');
+          if (this.currentContact && this.currentContact.id) {
+            this.$store.dispatch("chat/requestUserStatus", this.currentContact.id);
+          }
         }
       }
     }
@@ -363,6 +405,9 @@ export default {
           payload.receiverId = this.currentContact.id;
           payload.targetId = this.currentContact.id;
           payload.targetType = this.currentContact.user_type;
+          if (this.showStoreSelector && this.selectedStoreId !== "" && this.selectedStoreId !== null && this.selectedStoreId !== undefined) {
+            payload.storeId = Number(this.selectedStoreId);
+          }
 
           if (currentUserStatus === "offline") {
             const tempId = "temp_" + Date.now();
@@ -527,6 +572,18 @@ export default {
       });
     },
     toggleQuickReply() {
+      // 同步设置面板中维护的常用语
+      try {
+        const saved = localStorage.getItem("chatSettings");
+        if (saved) {
+          const settings = JSON.parse(saved);
+          if (Array.isArray(settings.quickReplies) && settings.quickReplies.length > 0) {
+            this.quickReplies = settings.quickReplies.filter(item => item && String(item).trim());
+          }
+        }
+      } catch (e) {
+        // 忽略解析失败，沿用默认常用语
+      }
       this.showQuickReplyPopup = !this.showQuickReplyPopup;
       this.showEmojiPicker = false;
       this.showAtPicker = false;
@@ -553,6 +610,7 @@ export default {
     },
     handleBackgroundChange(bg) {
       this.chatBackground = bg;
+      localStorage.setItem("chatBackground", bg);
     },
     toggleMoreMenu() {
       this.showMoreMenu = !this.showMoreMenu;
@@ -709,86 +767,128 @@ export default {
 }
 
 .chat-header {
-  height: 50px;
-  padding: 0 15px;
-  background-color: #fff;
-  border-bottom: 1px solid #e5e5e5;
+  height: 60px;
+  padding: 0 18px;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
+  border-bottom: 1px solid #eef0f4;
   display: flex;
   justify-content: space-between;
   align-items: center;
   position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .header-left {
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 
 .contact-avatar {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   margin-right: 12px;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
 .contact-info {
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  min-width: 0;
 }
 
 .contact-name {
   font-size: 15px;
-  font-weight: 500;
-  color: #303133;
+  font-weight: 600;
+  color: #1f2329;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 2px;
+  gap: 6px;
+  margin-top: 3px;
+  height: 18px;
 }
 
 .contact-status {
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 18px;
   color: #909399;
+  background-color: #f4f4f5;
+  white-space: nowrap;
+}
+
+.contact-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #c0c4cc;
 }
 
 .contact-status.online {
-  color: #67c23a;
+  color: #4f9a2f;
+  background-color: #f0f9eb;
+}
+
+.contact-status.online::before {
+  background-color: #67c23a;
 }
 
 .contact-status.busy {
-  color: #e6a23c;
+  color: #c98f2c;
+  background-color: #fdf6ec;
 }
 
-.status-divider {
-  font-size: 12px;
-  color: #e4e7ed;
+.contact-status.busy::before {
+  background-color: #e6a23c;
 }
 
 .connection-status {
-  font-size: 12px;
-  color: #909399;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  font-size: 11px;
+  line-height: 18px;
+  color: #a8abb2;
+  white-space: nowrap;
 }
 
 .connection-status i {
-  font-size: 8px;
+  font-size: 7px;
   margin-right: 3px;
+  color: #c0c4cc;
   animation: pulse 2s infinite;
 }
 
 .connection-status.connected {
-  color: #67c23a;
+  color: #a8abb2;
 }
 
 .connection-status.connected i {
+  color: #67c23a;
   animation: none;
 }
 
 .connection-status.disconnected {
+  color: #e6a23c;
+}
+
+.connection-status.disconnected i {
   color: #e6a23c;
 }
 
@@ -803,38 +903,45 @@ export default {
 
 .header-actions {
   display: flex;
-  gap: 15px;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
-.header-actions .el-button {
+.header-actions .el-button,
+.header-actions .el-button + .el-button {
+  margin-left: 0;
   padding: 0;
-  width: 36px;
-  height: 36px;
-  line-height: 36px;
-  color: #606266;
+  width: 32px;
+  height: 32px;
+  line-height: 32px;
+  border-radius: 50%;
+  color: #909399;
+  transition: background-color 0.2s, color 0.2s;
 }
 
 .header-actions .el-button:hover {
   color: #409eff;
-  background: #e8f4fc;
+  background: #ecf5ff;
   border-radius: 50%;
 }
 
 .more-menu {
   position: absolute;
-  right: 0;
-  top: 50px;
-  width: 150px;
+  right: 14px;
+  top: 56px;
+  width: 140px;
+  padding: 6px 0;
   background: #fff;
-  border: 1px solid #e5e5e5;
-  border-radius: 4px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  border: 1px solid #eef0f4;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
   z-index: 100;
 }
 
 .menu-item {
-  padding: 10px 15px;
-  font-size: 14px;
+  padding: 9px 16px;
+  font-size: 13px;
   color: #606266;
   cursor: pointer;
 }
@@ -944,6 +1051,23 @@ export default {
 }
 
 .message-bubble.sent .message-text {
+  color: #fff;
+}
+
+.message-store-tag {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 1px 6px;
+  margin-right: 6px;
+  border-radius: 4px;
+  background: rgba(64, 158, 255, 0.12);
+  color: #409eff;
+  vertical-align: middle;
+}
+
+.message-bubble.sent .message-store-tag {
+  background: rgba(255, 255, 255, 0.22);
   color: #fff;
 }
 
@@ -1070,7 +1194,12 @@ export default {
 
 .tool-group {
   display: flex;
+  align-items: center;
   gap: 8px;
+}
+
+.store-select {
+  width: 200px;
 }
 
 .tool-btn {

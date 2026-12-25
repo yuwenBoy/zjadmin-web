@@ -11,16 +11,21 @@
                     :class="{ active: currentContact && currentContact.id === merchant.id }"
                     @click="selectContact(merchant)">
                     <div class="contact-avatar">
-                        <el-badge :value="merchant.unread_count" :hidden="!merchant.unread_count || parseInt(merchant.unread_count) === 0" class="badge">
-                            <user-avatar :src="merchant.avatar" />
-                        </el-badge> 
+                        <user-avatar :src="merchant.avatar" />
+                        <span class="status-indicator" :class="getStatusClass(merchant.id, merchant)"></span>
                     </div>
                     <div class="contact-info">
-                       <div class="merchant-name">{{ getContactName(merchant) }}</div>
+                       <div class="merchant-name">
+                           <span class="contact-name-text">{{ getContactName(merchant) }}</span>
+                           <span class="role-tag" :class="getRoleTagClass(merchant)" v-if="getRoleTag(merchant)">{{ getRoleTag(merchant) }}</span>
+                       </div>
                        <div class="last-message">{{ merchant.last_message }}</div>
                     </div>
-                    <div class="last-time">
-                    {{ merchant.last_time && formatChatTimestamp(merchant.last_time) }}
+                    <div class="last-time-wrap">
+                      <span class="last-time-text">{{ merchant.last_time && formatChatTimestamp(merchant.last_time) }}</span>
+                      <span class="unread-badge" v-if="merchant.unread_count && parseInt(merchant.unread_count) > 0">
+                        {{ parseInt(merchant.unread_count) > 99 ? '99+' : merchant.unread_count }}
+                      </span>
                     </div>
                 </div>
              </div>
@@ -71,8 +76,8 @@ export default {
     },
     
     // 获取用户状态类名
-    getStatusClass(userId) {
-      const status = this.userStatus[userId];
+    getStatusClass(userId, contact) {
+      const status = this.userStatus[userId] || (contact && contact.online_status);
       switch (status) {
         case 'online':
           return 'online';
@@ -83,6 +88,15 @@ export default {
         default:
           return 'offline';
       }
+    },
+    // 获取联系人角色标签（按 t_user.user_type：1平台 2商家 3客户 4骑手）
+    getRoleTag(contact) {
+      const roleMap = { 1: '平台', 2: '商家', 3: '客户', 4: '骑手' };
+      return roleMap[Number(contact && contact.user_type)] || '';
+    },
+    getRoleTagClass(contact) {
+      const classMap = { 1: 'role-admin', 2: 'role-business', 3: 'role-client', 4: 'role-rider' };
+      return classMap[Number(contact && contact.user_type)] || '';
     },
     // 获取联系人名称
     getContactName(merchant) {
@@ -179,6 +193,8 @@ export default {
 }
 
 .merchant-name {
+  display: flex;
+  align-items: center;
   font-size: 14px;
   font-weight: 500;
   color: #333;
@@ -186,7 +202,50 @@ export default {
   line-height: 20px;
   white-space: nowrap;
   overflow: hidden;
+}
+
+.contact-name-text {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role-tag {
+  flex-shrink: 0;
+  margin-left: 6px;
+  padding: 0 5px;
+  height: 16px;
+  line-height: 14px;
+  font-size: 10px;
+  font-weight: 400;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+
+  &.role-admin {
+    color: #606266;
+    background-color: #f4f4f5;
+    border-color: #e9e9eb;
+  }
+
+  &.role-business {
+    color: #e6a23c;
+    background-color: #fdf6ec;
+    border-color: #f5dab1;
+  }
+
+  &.role-client {
+    color: #409eff;
+    background-color: #ecf5ff;
+    border-color: #b3d8ff;
+  }
+
+  &.role-rider {
+    color: #67c23a;
+    background-color: #f0f9eb;
+    border-color: #c2e7b0;
+  }
 }
 
 .last-message {
@@ -199,17 +258,37 @@ export default {
   text-overflow: ellipsis;
 }
 
-.last-time {
-  font-size: 12px;
-  color: #888;
+.last-time-wrap {
   margin-left: 10px;
   flex-shrink: 0;
+  height: 42px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
   padding-top: 2px;
+  box-sizing: border-box;
 }
 
-/* 未读消息气泡 */
-.badge ::v-deep .el-badge__content {
-  transform: translateY(-50%) translateX(100%);
+.last-time-text {
+  font-size: 12px;
+  line-height: 16px;
+  color: #888;
+  white-space: nowrap;
+}
+
+.unread-badge {
+  min-width: 18px;
+  height: 18px;
+  line-height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background-color: #f56c6c;
+  color: #fff;
+  font-size: 11px;
+  text-align: center;
+  box-sizing: border-box;
+  box-shadow: 0 1px 3px rgba(245, 108, 108, 0.35);
 }
 .message-time {
   text-align: center;

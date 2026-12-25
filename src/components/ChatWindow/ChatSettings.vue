@@ -44,12 +44,13 @@
             @change="saveAutoReplySetting"
           />
           <div v-if="autoReplyEnabled" class="auto-reply-content">
-            <el-textarea
+            <el-input
               v-model="autoReplyContent"
-              rows="3"
+              type="textarea"
+              :rows="3"
               placeholder="请输入自动回复内容"
               class="reply-textarea"
-            ></el-textarea>
+            ></el-input>
             <el-button size="small" type="primary" @click="saveAutoReply">保存设置</el-button>
           </div>
         </div>

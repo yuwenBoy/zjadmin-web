@@ -6,6 +6,11 @@ import { getMessageHistory, getChatContactList } from "@/api/im";
 import Config from "@/settings";
 import Avatar from "@/assets/images/avatar.png";
 import { getFullImageUrl } from "@/utils";
+import {
+  getChatSettings,
+  playNotifySound,
+  showDesktopNotification,
+} from "@/utils/chatNotify";
 Vue.use(Vuex);
 
 // 获取 eventBus 的辅助函数
@@ -25,6 +30,7 @@ const state = {
   userStatus: {}, // 用户状态映射 { userId: 'online' | 'busy' | 'offline' }
   pendingMessages: [], // 待发送消息队列（关闭状态下的消息）
   currentUserStatus: 'offline', // 当前用户状态
+  chatWindowVisible: false, // 聊天弹窗是否处于打开状态
   autoRepliedUsers: {} // ✅ 记录已发送自动回复的用户 { userId: timestamp }
 };
 function getIpcRenderer() {
@@ -57,6 +63,9 @@ const mutations = {
   SET_CURRENT_CHAT(state, chat) {
     state.currentChat = chat;
     state.messages = []; // 切换会话时清空消息
+  },
+  SET_CHAT_WINDOW_VISIBLE(state, visible) {
+    state.chatWindowVisible = !!visible;
   },
   ADD_MESSAGE(state, message) {
       message.senderAvatar = getFullImageUrl(message.senderAvatar, Avatar);
@@ -98,6 +107,24 @@ const mutations = {
       ...state.userStatus,
       [userId]: status
     };
+  },
+
+  // 整表替换在线用户状态（用于 get_online_users 全量快照）
+  SET_USER_STATUS_MAP(state, statusMap) {
+    state.userStatus = { ...statusMap };
+  },
+
+  // 用联系人列表返回的 online_status 兜底填充状态（不覆盖已通过 Socket 更新的状态）
+  SET_USER_STATUS_FROM_CONTACTS(state, contacts) {
+    const next = { ...state.userStatus };
+    (contacts || []).forEach(contact => {
+      if (!contact || contact.id === undefined || contact.id === null) return;
+      if (Object.prototype.hasOwnProperty.call(next, contact.id)) return;
+      if (contact.online_status) {
+        next[contact.id] = contact.online_status;
+      }
+    });
+    state.userStatus = next;
   },
 
   // 更新当前用户状态
@@ -227,6 +254,8 @@ const actions = {
     socket.on("connect", () => {
       commit("SET_CONNECTED", true);
       socket.data = { userId: state.id };
+      // 连接（含重连）后拉取一次全量在线用户状态，解决进入页面时对方已在线但本地无状态的问题
+      socket.emit("get_online_users");
     });
 
     // 监听 WebSocket 断开
@@ -269,120 +298,159 @@ const actions = {
 
     // 监听新消息
     socket.on("new_message", message => {
+      const isIncoming =
+        !message.isAutoReply && Number(message.senderId) !== Number(state.id);
+
       // ✅ 转成左侧列表更新
       commit("UPDATE_CONTACT_LAST_MSG", {
         contactId: message.senderId,
         lastMessage: message.content,
         lastTime: message.createdAt,
-        isIncoming: !message.isAutoReply && message.senderId !== state.id, // 关键：只有非自动回复且不是自己发送的消息才视为收到的消息
+        isIncoming, // 关键：只有非自动回复且不是自己发送的消息才视为收到的消息
         senderName: message.senderCname,
         senderAvatar: message.senderAvatar
       });
       commit("ADD_MESSAGE", message);
-      
-      // 如果当前用户是忙碌状态，自动回复
-      if (state.currentUserStatus === 'busy' && !message.isAutoReply) {
-        // ✅ 检查是否已经给该用户发送过自动回复（5分钟内不再回复）
-        const FIVE_MINUTES = 5 * 60 * 1000;
-        const lastReplyTime = state.autoRepliedUsers[message.senderId];
-        if (lastReplyTime && Date.now() - lastReplyTime < FIVE_MINUTES) {
-          // 5分钟内已经回复过，不再重复回复
-          return;
-        }
-        
-        // 记录已回复
-        commit("SET_AUTO_REPLIED", { userId: message.senderId });
-        
-        // 从localStorage读取忙碌状态自动回复内容
-        let busyAutoReply = '您好，我现在忙碌中，会尽快回复您的消息。';
-        try {
-          const savedSettings = localStorage.getItem('chatSettings');
-          if (savedSettings) {
-            const settings = JSON.parse(savedSettings);
-            if (settings.busyAutoReply) {
-              busyAutoReply = settings.busyAutoReply;
-            }
-          }
-        } catch (e) {
-          // 读取自动回复设置失败已在上层处理
-        }
-        
-        // 如果没有设置，则根据用户类型生成默认回复
-         if (!busyAutoReply || busyAutoReply.trim() === '') {
-           const user = Vue.prototype.$store ? Vue.prototype.$store.state.user.user : null;
-           if (user && user.userType === 1) {
-             busyAutoReply = '您好，我现在忙碌中，会尽快回复您的消息。';
-           } else if (user && user.userType === 2 && user.business && user.business.store && user.business.store.length > 0) {
-             const defaultStore = user.business.store.find(item => item.isDefault);
-             let phone = '';
-             if (defaultStore && defaultStore.contactInfo) {
-               phone = defaultStore.contactInfo;
-             } else {
-               phone = user.business.store[0].contactInfo || '';
-             }
-             busyAutoReply = `亲亲，现在是出餐高峰期，不能及时回复您，如有急事请直接拨打${phone}`;
-           }
-         }
-        
-        const autoReply = {
-          receiverId: message.senderId,
-          content: busyAutoReply,
-          targetId: message.senderId,
-          targetType: 2 // 假设发送者是顾客
-        };
-        
-        // 延迟1秒发送自动回复，避免太突兀
-        setTimeout(() => {
-          socket.emit('private_message', autoReply);
-          
-          // 在本地显示自动回复消息
-          const autoReplyMessage = {
-            id: `auto_${Date.now()}`,
-            senderId: state.id,
-            receiverId: message.senderId,
-            content: autoReply.content,
-            targetId: autoReply.targetId,
-            targetType: autoReply.targetType,
-            createdAt: new Date().toISOString(),
-            senderUsername: '我',
-            senderAvatar: '',
-            isAutoReply: true,
-            status: 1
-          };
-          commit("ADD_MESSAGE", autoReplyMessage);
-          
-          // 更新联系人列表的最后消息
-          commit("UPDATE_CONTACT_LAST_MSG", {
-            contactId: message.senderId,
-            lastMessage: autoReply.content,
-            lastTime: new Date().toISOString(),
-            isIncoming: false,
-            senderName: '我',
-            senderAvatar: ''
-          });
-        }, 1000);
+
+      // 消息携带的发送方状态可顺带刷新在线状态
+      if (message.senderId && message.senderStatus) {
+        commit("UPDATE_USER_STATUS", { userId: message.senderId, status: message.senderStatus });
       }
-      
 
-      // 监听在线用户列表
-    socket.on('online_users_response', (res) => {
-      // ✅ 这里才是真实在线人数
-      this.stats.onlineCount = res.onlineUsers.length;
-    });
-
-      // ✅ 关键：如果是当前会话，立即发送已读回执
       const isCurrentChat =
         state.currentContact &&
-        Number(state.currentContact.id) === message.senderId;
+        Number(state.currentContact.id) === Number(message.senderId);
+
+      // 如果当前用户是忙碌状态，自动回复
+      // 商家账号的忙碌/打烊自动回复由后端 message_auto_reply 统一发送，前端仅处理平台客服等非商家账号，避免重复回复
+      if (isIncoming && state.currentUserStatus === 'busy') {
+        const currentUser = Vue.prototype.$store ? Vue.prototype.$store.state.user.user : null;
+        const isMerchantAccount = !!(currentUser && (
+          Number(currentUser.userType) === 2 ||
+          (currentUser.business && currentUser.business.id)
+        ));
+        if (!isMerchantAccount) {
+          const FIVE_MINUTES = 5 * 60 * 1000;
+          const lastReplyTime = state.autoRepliedUsers[message.senderId];
+          if (!lastReplyTime || Date.now() - lastReplyTime >= FIVE_MINUTES) {
+            // 记录已回复
+            commit("SET_AUTO_REPLIED", { userId: message.senderId });
+
+            // 从localStorage读取忙碌状态自动回复内容
+            let busyAutoReply = '您好，我现在忙碌中，会尽快回复您的消息。';
+            try {
+              const savedSettings = localStorage.getItem('chatSettings');
+              if (savedSettings) {
+                const settings = JSON.parse(savedSettings);
+                if (settings.busyAutoReply) {
+                  busyAutoReply = settings.busyAutoReply;
+                }
+              }
+            } catch (e) {
+              // 读取自动回复设置失败已在上层处理
+            }
+
+            const autoReply = {
+              receiverId: message.senderId,
+              content: busyAutoReply,
+              targetId: message.senderId,
+              targetType: 2
+            };
+
+            // 延迟1秒发送自动回复，避免太突兀
+            setTimeout(() => {
+              socket.emit('private_message', autoReply);
+
+              // 在本地显示自动回复消息
+              const autoReplyMessage = {
+                id: `auto_${Date.now()}`,
+                senderId: state.id,
+                receiverId: message.senderId,
+                content: autoReply.content,
+                targetId: autoReply.targetId,
+                targetType: autoReply.targetType,
+                createdAt: new Date().toISOString(),
+                senderUsername: '我',
+                senderAvatar: '',
+                isAutoReply: true,
+                status: 1
+              };
+              commit("ADD_MESSAGE", autoReplyMessage);
+
+              // 更新联系人列表的最后消息
+              commit("UPDATE_CONTACT_LAST_MSG", {
+                contactId: message.senderId,
+                lastMessage: autoReply.content,
+                lastTime: new Date().toISOString(),
+                isIncoming: false,
+                senderName: '我',
+                senderAvatar: ''
+              });
+            }, 1000);
+          }
+        }
+      }
+
+      // ✅ 关键：如果是当前会话，立即发送已读回执
       if (isCurrentChat) {
         setTimeout(() => {
           // 当前会话：立即标记已读
           socket.emit("mark_as_read", { messageIds: [message.id] });
         }, 1000);
-      } else {
-        let ipcRenderer = getIpcRenderer();
-        if (ipcRenderer) {
-          window.electronAPI.notify("message");
+      }
+
+      // 收到对方消息时的提醒：当前会话且窗口可见时不打扰
+      if (isIncoming) {
+        const shouldNotify =
+          !isCurrentChat ||
+          !state.chatWindowVisible ||
+          (typeof document !== "undefined" && document.hidden);
+        if (shouldNotify) {
+          const settings = getChatSettings();
+          // 消息通知开关（消息设置-系统通知设置-消息通知）
+          if (settings.auditLogEnabled !== false) {
+            if (settings.soundEnabled) {
+              playNotifySound("message");
+            }
+            if (settings.popupEnabled) {
+              const title =
+                message.senderCname || message.senderName || message.senderUsername || "新消息";
+              const body = message.storeName
+                ? `[${message.storeName}] ${message.content}`
+                : message.content;
+              const onClick = () => {
+                const eventBus = getEventBus();
+                if (eventBus) {
+                  eventBus.$emit("open-chat-contact", {
+                    userId: message.senderId,
+                    name: title,
+                  });
+                }
+              };
+              const shown = showDesktopNotification({
+                title: `新消息 - ${title}`,
+                body,
+                tag: `chat_msg_${message.senderId}`,
+                onClick,
+              });
+              if (!shown && Vue.prototype.$notify) {
+                Vue.prototype.$notify({
+                  title: `新消息 - ${title}`,
+                  message: body,
+                  type: "info",
+                  position: "bottom-right",
+                  duration: 5000,
+                  onClick,
+                });
+              }
+            }
+          }
+
+          // Electron 环境下发送通知
+          const ipcRenderer = getIpcRenderer();
+          if (ipcRenderer && window.electronAPI) {
+            window.electronAPI.notify("message");
+          }
         }
       }
     });
@@ -391,20 +459,65 @@ const actions = {
     // 🔥 监听【新订单推送】给商家
     // ==============================
     socket.on("new_shop_order", order => {
-      // 触发全局事件，通知订单推送组件
+      const settings = getChatSettings();
+      // 触发全局事件，通知订单推送组件（订单通知关闭时不弹卡片/系统通知）
       const eventBus = getEventBus();
       if (eventBus) {
-        eventBus.$emit("new-shop-order", order);
+        if (settings.systemNoticeEnabled !== false) {
+          eventBus.$emit("new-shop-order", order);
+        }
         // 同时触发刷新订单列表和统计
         eventBus.$emit("refresh-order-list");
-      } else {
-        // eventBus 不存在，事件已通过其他方式处理
       }
 
       // Electron 环境下发送通知
-      const ipcRenderer = getIpcRenderer();
-      if (ipcRenderer && window.electronAPI) {
-        window.electronAPI.notify("newOrder");
+      if (settings.systemNoticeEnabled !== false) {
+        const ipcRenderer = getIpcRenderer();
+        if (ipcRenderer && window.electronAPI) {
+          window.electronAPI.notify("newOrder");
+        }
+      }
+    });
+
+    // ==============================
+    // 订单送达提醒（推送给商家）
+    // ==============================
+    socket.on("order_delivered", data => {
+      const settings = getChatSettings();
+      const eventBus = getEventBus();
+      if (eventBus) {
+        eventBus.$emit("refresh-order-list");
+        eventBus.$emit("order-delivered", data);
+      }
+      if (settings.deliveryReminderEnabled === false) return;
+
+      const orderNo = (data && (data.orderNo || data.orderId)) || "";
+      const body = `订单 ${orderNo} 已送达`;
+      const onClick = () => {
+        if (eventBus) {
+          eventBus.$emit("highlight-order", data && data.orderId);
+        }
+      };
+
+      if (settings.deliverySoundEnabled !== false) {
+        playNotifySound("delivery");
+      }
+
+      const shown = showDesktopNotification({
+        title: "订单送达提醒",
+        body,
+        tag: `order_delivered_${orderNo}`,
+        onClick,
+      });
+      if (!shown && Vue.prototype.$notify) {
+        Vue.prototype.$notify({
+          title: "订单送达提醒",
+          message: body,
+          type: "success",
+          position: "bottom-right",
+          duration: 6000,
+          onClick,
+        });
       }
     });
 
@@ -465,6 +578,14 @@ const actions = {
         // 更新当前用户状态
         commit("UPDATE_CURRENT_USER_STATUS", data.status);
       }
+      // 设置面板关闭了“在线联系”时，连接后保持离线状态
+      const settings = getChatSettings();
+      if (settings.onlineEnabled === false) {
+        socket.emit("update_status", { status: "offline" });
+        commit("UPDATE_CURRENT_USER_STATUS", "offline");
+      }
+      // 服务端连接初始化完成后再次拉取全量在线状态，确保快照完整
+      socket.emit("get_online_users");
     });
     
     // 监听状态更新
@@ -494,20 +615,43 @@ const actions = {
       }
     });
 
+    // 在线用户全量快照响应
+    socket.on("online_users_response", res => {
+      const list = (res && Array.isArray(res.onlineUsers)) ? res.onlineUsers : [];
+      const statusMap = {};
+      list.forEach(item => {
+        if (item && item.userId !== undefined && item.userId !== null) {
+          statusMap[item.userId] = item.status || "offline";
+        }
+      });
+      commit("SET_USER_STATUS_MAP", statusMap);
+    });
+
+    // 单个用户状态查询响应
+    socket.on("user_status_response", data => {
+      if (data && data.userId !== undefined && data.userId !== null) {
+        commit("UPDATE_USER_STATUS", { userId: data.userId, status: data.status || "offline" });
+      }
+    });
+
     commit("SET_SOCKET", socket);
   },
 
   // 发送私聊消息
   sendPrivateMessage(
     { commit, state },
-    { receiverId, content, targetId, targetType }
+    { receiverId, content, targetId, targetType, storeId }
   ) {
-    state.socket.emit("private_message", {
+    const payload = {
       receiverId,
       content,
       targetId,
       targetType
-    });
+    };
+    if (storeId) {
+      payload.storeId = storeId;
+    }
+    state.socket.emit("private_message", payload);
     // 暂时用时间戳作为临时ID
     const tempId = `temp_${Date.now()}`;
     commit("SET_MESSAGE_STATUS", {
@@ -537,10 +681,18 @@ const actions = {
   // 获取联系人列表
   async loadContacts({ commit, state }, { type }) {
     const response = await getChatContactList({ type });
-    commit("SET_CONTACT_LIST", response.result);
+    const contacts = response.result || [];
+    commit("SET_CONTACT_LIST", contacts);
+    commit("SET_USER_STATUS_FROM_CONTACTS", contacts);
     // if (response.result.length > 0) {
     //   commit("SET_CURRENT_CONTACT", response.result[0]);
     // }
+  },
+
+  // 主动查询单个用户当前在线状态
+  requestUserStatus({ state }, userId) {
+    if (!userId || !state.socket) return;
+    state.socket.emit("get_user_status", { userId: Number(userId) });
   },
 
   // 加载历史消息

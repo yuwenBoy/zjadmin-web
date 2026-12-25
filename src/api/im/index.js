@@ -18,3 +18,22 @@ export const getChatContactList = params => {
     data: params
   });
 };
+
+// 获取当前用户（商家）自动回复配置
+export const getAutoReplyConfig = () => {
+  return request({
+    url: "/messages/autoReplyConfig",
+    method: "get",
+    showLoading: false,
+  });
+};
+
+// 保存当前用户（商家）自动回复配置：{ busy?, offline?, close? }
+export const saveAutoReplyConfig = data => {
+  return request({
+    url: "/messages/autoReplyConfig",
+    method: "post",
+    data,
+    showLoading: false,
+  });
+};

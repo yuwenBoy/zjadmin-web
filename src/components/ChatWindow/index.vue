@@ -74,8 +74,8 @@
                 <div class="setting-row">
                   <span class="setting-desc">开启后，您可以与顾客和骑手在线沟通</span>
                   <div class="setting-toggle">
-                    <span class="toggle-option" :class="{ active: onlineEnabled }" @click="onlineEnabled = true">开启</span>
-                    <span class="toggle-option" :class="{ active: !onlineEnabled }" @click="onlineEnabled = false">关闭</span>
+                    <span class="toggle-option" :class="{ active: onlineEnabled }" @click="toggleOnlineEnabled(true)">开启</span>
+                    <span class="toggle-option" :class="{ active: !onlineEnabled }" @click="toggleOnlineEnabled(false)">关闭</span>
                   </div>
                 </div>
               </div>
@@ -136,7 +136,7 @@
               <div class="setting-section">
                 <div class="section-title">新消息声音提醒</div>
                 <div class="setting-row">
-                  <div class="toggle-switch" :class="{ active: soundEnabled }" @click="soundEnabled = !soundEnabled">
+                  <div class="toggle-switch" :class="{ active: soundEnabled }" @click="toggleSoundEnabled">
                     <div class="toggle-dot"></div>
                   </div>
                   <span class="setting-desc">{{ soundEnabled ? '开启' : '关闭' }}</span>
@@ -146,7 +146,7 @@
               <div class="setting-section">
                 <div class="section-title">弹窗通知</div>
                 <div class="setting-row">
-                  <div class="toggle-switch" :class="{ active: popupEnabled }" @click="popupEnabled = !popupEnabled">
+                  <div class="toggle-switch" :class="{ active: popupEnabled }" @click="togglePopupEnabled">
                     <div class="toggle-dot"></div>
                   </div>
                   <span class="setting-desc">{{ popupEnabled ? '开启' : '关闭' }}</span>
@@ -242,7 +242,7 @@
                 <div class="section-title">提醒方式</div>
                 <div class="setting-row">
                   <span class="setting-desc">订单送达时</span>
-                  <div class="toggle-switch" :class="{ active: deliverySoundEnabled }" @click="deliverySoundEnabled = !deliverySoundEnabled">
+                  <div class="toggle-switch" :class="{ active: deliverySoundEnabled }" @click="toggleDeliverySoundEnabled">
                     <div class="toggle-dot"></div>
                   </div>
                   <span class="setting-desc">{{ deliverySoundEnabled ? '播放提示音' : '仅消息提醒' }}</span>
@@ -266,6 +266,8 @@
 import RightChatWindow from './RightChatWindow.vue';
 import LeftSidebar from './LeftSidebar.vue';
 import { mapState, mapGetters } from 'vuex';
+import { getAutoReplyConfig, saveAutoReplyConfig } from '@/api/im';
+import { requestNotifyPermission, unlockChatAudio, playNotifySound } from '@/utils/chatNotify';
 export default {
   components: {
     RightChatWindow,
@@ -282,6 +284,7 @@ export default {
       settingsTabs: [],
       // 消息设置
       onlineEnabled: true,
+      lastActiveStatus: 'online',
       busyAutoReply: '',
       closeAutoReplyEnabled: true,
       closeAutoReply: '亲亲，小店已打烊，不能及时回复您，请在营业时间再联系哦 [比心]',
@@ -323,6 +326,25 @@ export default {
   computed: {
      ...mapState('chat', ['currentContact', 'currentUserStatus']),
      ...mapGetters(["user"]),
+     // 设置项快照：任意设置变更即时写入 localStorage，使聊天提醒立即生效
+     settingsSnapshot() {
+       return JSON.stringify({
+         onlineEnabled: this.onlineEnabled,
+         busyAutoReply: this.busyAutoReply,
+         closeAutoReplyEnabled: this.closeAutoReplyEnabled,
+         closeAutoReply: this.closeAutoReply,
+         soundEnabled: this.soundEnabled,
+         popupEnabled: this.popupEnabled,
+         currentBackground: this.currentBackground,
+         smartReplyEnabled: this.smartReplyEnabled,
+         smartReplyDelay: this.smartReplyDelay,
+         quickReplies: this.quickReplies,
+         deliveryReminderEnabled: this.deliveryReminderEnabled,
+         deliverySoundEnabled: this.deliverySoundEnabled,
+         systemNoticeEnabled: this.systemNoticeEnabled,
+         auditLogEnabled: this.auditLogEnabled,
+       });
+     },
      statusClass() {
        switch(this.currentUserStatus) {
          case 'online': return 'online';
@@ -392,8 +414,26 @@ export default {
     this.initBusyAutoReply();
     // 再加载 localStorage 设置（如果用户自定义过）
     this.loadSettings();
+    // 从服务端同步商家自动回复配置（忙碌/打烊）
+    this.loadAutoReplyFromServer();
+    // 提前解锁提示音
+    unlockChatAudio();
+    if (this.$eventBus) {
+      this.$eventBus.$on('open-chat-contact', this.handleOpenChatContact);
+    }
+  },
+  beforeDestroy() {
+    if (this.$eventBus) {
+      this.$eventBus.$off('open-chat-contact', this.handleOpenChatContact);
+    }
+    if (this.$store) {
+      this.$store.commit('chat/SET_CHAT_WINDOW_VISIBLE', false);
+    }
   },
   watch: {
+    settingsSnapshot() {
+      this.saveSettings();
+    },
     'user': {
       handler() {
         this.initSettingsTabs();
@@ -434,10 +474,15 @@ export default {
       }
     },
     getInitialStatus() {
-      if (this.$store.state.chat.socket) {
-        this.$store.state.chat.socket.emit('get_status', (response) => {
+      const socket = this.$store.state.chat.socket;
+      if (socket) {
+        socket.emit('get_status', (response) => {
           if (response && response.status) {
             this.$store.commit('chat/UPDATE_CURRENT_USER_STATUS', response.status);
+            if (response.status !== 'offline') {
+              this.lastActiveStatus = response.status;
+            }
+            this.onlineEnabled = response.status !== 'offline';
           }
         });
       }
@@ -468,18 +513,139 @@ export default {
         quickReplies: this.quickReplies,
         deliveryReminderEnabled: this.deliveryReminderEnabled,
         deliverySoundEnabled: this.deliverySoundEnabled,
+        systemNoticeEnabled: this.systemNoticeEnabled,
+        auditLogEnabled: this.auditLogEnabled,
       };
       localStorage.setItem('chatSettings', JSON.stringify(settings));
     },
     openDialog() {
       this.dialogVisible = true;
+      this.$store.commit('chat/SET_CHAT_WINDOW_VISIBLE', true);
     },
     closeDialog() {
         this.dialogVisible = false;
+        this.$store.commit('chat/SET_CHAT_WINDOW_VISIBLE', false);
         this.$store.commit('chat/SET_CURRENT_CONTACT', {})
         this.showStatusMenu = false;
         this.showSettings = false;
      },
+    // 消息通知里的「在线联系」总开关
+    toggleOnlineEnabled(enabled) {
+      const next = !!enabled;
+      if (this.onlineEnabled === next) return;
+      this.onlineEnabled = next;
+      const socket = this.$store.state.chat.socket;
+      if (next) {
+        const status = this.lastActiveStatus && this.lastActiveStatus !== 'offline' ? this.lastActiveStatus : 'online';
+        this.$store.commit('chat/UPDATE_CURRENT_USER_STATUS', status);
+        if (socket) socket.emit('update_status', { status });
+        this.$message.success('已开启在线联系');
+      } else {
+        const current = this.$store.state.chat.currentUserStatus;
+        if (current && current !== 'offline') this.lastActiveStatus = current;
+        this.$store.commit('chat/UPDATE_CURRENT_USER_STATUS', 'offline');
+        if (socket) {
+          socket.emit('update_status', { status: 'offline' });
+          // 离线后对方消息会触发离线/打烊自动回复，这里一并告知服务端保持已读回执能力不变
+        }
+        this.$message.success('已关闭在线联系');
+      }
+    },
+    // 新消息声音提醒
+    toggleSoundEnabled() {
+      this.soundEnabled = !this.soundEnabled;
+      if (this.soundEnabled) {
+        unlockChatAudio();
+        playNotifySound('message');
+      }
+    },
+    // 新消息弹窗通知（开启时触发浏览器通知授权）
+    async togglePopupEnabled() {
+      const next = !this.popupEnabled;
+      if (next) {
+        const permission = await requestNotifyPermission();
+        if (permission === 'denied') {
+          this.$message.warning('浏览器已拒绝桌面通知，将使用站内弹窗提示');
+        } else if (permission === 'unsupported') {
+          this.$message.info('当前浏览器不支持桌面通知，将使用站内弹窗提示');
+        }
+        unlockChatAudio();
+      }
+      this.popupEnabled = next;
+    },
+    // 订单送达声音提醒（开启时试听）
+    toggleDeliverySoundEnabled() {
+      this.deliverySoundEnabled = !this.deliverySoundEnabled;
+      if (this.deliverySoundEnabled) {
+        unlockChatAudio();
+        playNotifySound('delivery');
+      }
+    },
+    // 从服务端加载商家的忙碌/打烊自动回复文案
+    async loadAutoReplyFromServer() {
+      const user = this.user;
+      const isMerchant = user && (Number(user.userType) === 2 || (user.business && user.business.id));
+      if (!isMerchant) return;
+      try {
+        const res = await getAutoReplyConfig();
+        const data = res && res.result ? res.result : res;
+        if (data && typeof data.busy === 'string' && data.busy) {
+          this.busyAutoReply = data.busy;
+        }
+        if (data && typeof data.close === 'string' && data.close) {
+          this.closeAutoReply = data.close;
+        }
+      } catch (e) {
+        // 服务端未配置或接口异常时使用本地默认值
+      }
+    },
+    // 将自动回复文案同步到服务端（商家生效）
+    async syncAutoReplyToServer(payload) {
+      const user = this.user;
+      const isMerchant = user && (Number(user.userType) === 2 || (user.business && user.business.id));
+      if (!isMerchant) {
+        this.$message.success('保存成功');
+        return;
+      }
+      try {
+        await saveAutoReplyConfig(payload);
+        this.$message.success('保存成功');
+      } catch (e) {
+        this.$message.warning('已保存到本地，同步服务端失败');
+      }
+    },
+    // 点击桌面通知后打开对应联系人会话
+    async handleOpenChatContact(payload) {
+      if (!payload) return;
+      const rawId = payload.userId !== undefined ? payload.userId : payload.id;
+      const userId = Number(rawId);
+      if (!Number.isInteger(userId) || userId <= 0) return;
+      this.openDialog();
+      const contact = await this.findContactById(userId);
+      if (contact) {
+        this.selectContact(contact);
+      } else {
+        this.$store.commit('chat/SET_CURRENT_CONTACT', {
+          id: userId,
+          name: payload.name || `用户${userId}`,
+          user_type: payload.userType || 3,
+        });
+      }
+    },
+    async findContactById(userId) {
+      const state = this.$store.state.chat;
+      let contact = (state.contactList || []).find(c => Number(c.id) === Number(userId));
+      if (contact) return contact;
+      try {
+        const currentUser = this.user || {};
+        const type = currentUser.userType || state.currentUserType;
+        await this.$store.dispatch('chat/loadContacts', { type });
+        contact = (this.$store.state.chat.contactList || []).find(c => Number(c.id) === Number(userId));
+      } catch (e) {
+        // ignore
+      }
+      return contact || null;
+    },
     toggleStatusMenu(event) {
       event.stopPropagation();
       this.showStatusMenu = !this.showStatusMenu;
@@ -505,6 +671,10 @@ export default {
     },
     setStatus(status) {
       this.showStatusMenu = false;
+      this.onlineEnabled = status !== 'offline';
+      if (status !== 'offline') {
+        this.lastActiveStatus = status;
+      }
       this.$store.commit('chat/UPDATE_CURRENT_USER_STATUS', status);
       if (this.$store.state.chat.socket) {
         this.$store.state.chat.socket.emit('update_status', { status });
@@ -534,9 +704,10 @@ export default {
         this.$message.warning('请输入回复内容');
         return;
       }
-      this.busyAutoReply = this.editValue.trim();
+      const content = this.editValue.trim();
+      this.busyAutoReply = content;
       this.cancelEdit();
-      this.$message.success('保存成功');
+      this.syncAutoReplyToServer({ busy: content });
     },
     // 保存门店打烊自动回复
     saveCloseReply() {
@@ -544,9 +715,10 @@ export default {
         this.$message.warning('请输入回复内容');
         return;
       }
-      this.closeAutoReply = this.editValue.trim();
+      const content = this.editValue.trim();
+      this.closeAutoReply = content;
       this.cancelEdit();
-      this.$message.success('保存成功');
+      this.syncAutoReplyToServer({ close: content });
     },
     // 保存常用语
     saveQuickReplyItem(index) {
