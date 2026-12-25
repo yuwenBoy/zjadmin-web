@@ -211,18 +211,13 @@
             <div class="compare-col" v-if="!isNewStore">
               <div class="col-title">修改前</div>
               <div class="photo-list">
-                <div class="photo-item">
-                  <span class="photo-label">门脸照</span>
-                  <div class="photo-img" @click="previewImage(getVal(auditData, 'beforeData.store.doorPhoto'))">
-                    <img v-if="getVal(auditData, 'beforeData.store.doorPhoto')" :src="getVal(auditData, 'beforeData.store.doorPhoto')" alt="门脸照">
-                    <span v-else class="no-img">暂无</span>
-                  </div>
-                </div>
-                <div class="photo-item">
-                  <span class="photo-label">内景照</span>
-                  <div class="photo-img" @click="previewImage(getVal(auditData, 'beforeData.store.envPhoto'))">
-                    <img v-if="getVal(auditData, 'beforeData.store.envPhoto')" :src="getVal(auditData, 'beforeData.store.envPhoto')" alt="内景照">
-                    <span v-else class="no-img">暂无</span>
+                <div class="photo-item" v-for="group in beforePhotoGroups" :key="group.key">
+                  <span class="photo-label">{{ group.label }}</span>
+                  <div class="photo-thumb-list">
+                    <div class="photo-img" v-for="(url, idx) in group.photos" :key="idx" @click="previewImage(url)">
+                      <img :src="url" :alt="group.label">
+                    </div>
+                    <span v-if="!group.photos.length" class="no-img">暂无</span>
                   </div>
                 </div>
               </div>
@@ -230,18 +225,13 @@
             <div class="compare-col">
               <div class="col-title">{{ isNewStore ? '提交信息' : '修改后' }}</div>
               <div class="photo-list">
-                <div class="photo-item">
-                  <span class="photo-label">门脸照</span>
-                  <div class="photo-img" @click="previewImage(getVal(auditData, 'afterData.store.doorPhoto'))">
-                    <img v-if="getVal(auditData, 'afterData.store.doorPhoto')" :src="getVal(auditData, 'afterData.store.doorPhoto')" alt="门脸照">
-                    <span v-else class="no-img">暂无</span>
-                  </div>
-                </div>
-                <div class="photo-item">
-                  <span class="photo-label">内景照</span>
-                  <div class="photo-img" @click="previewImage(getVal(auditData, 'afterData.store.envPhoto'))">
-                    <img v-if="getVal(auditData, 'afterData.store.envPhoto')" :src="getVal(auditData, 'afterData.store.envPhoto')" alt="内景照">
-                    <span v-else class="no-img">暂无</span>
+                <div class="photo-item" v-for="group in afterPhotoGroups" :key="group.key">
+                  <span class="photo-label">{{ group.label }}</span>
+                  <div class="photo-thumb-list">
+                    <div class="photo-img" v-for="(url, idx) in group.photos" :key="idx" @click="previewImage(url)">
+                      <img :src="url" :alt="group.label">
+                    </div>
+                    <span v-if="!group.photos.length" class="no-img">暂无</span>
                   </div>
                 </div>
               </div>
@@ -329,8 +319,10 @@ export default {
           { riskName: '主体资质-禁止无效门店无商户主体变更营业执照', reason: '该门店缺少商户主体' },
           { riskName: '主体资质-非证件照片', reason: '上传有误，请上传正确的营业执照图片' }
         ],
-        doorpic: [{ riskName: '门头图-不为门面照', reason: '不得上传与店铺门面无关的照片' }],
+        doorpic: [{ riskName: '门面-不为门面照', reason: '不得上传与店铺门面无关的照片' }],
         indoorpic: [{ riskName: '大堂-不为大堂图', reason: '请勿上传与店铺大堂无关的图片' }],
+        kitchenpic: [{ riskName: '后厨-不为后厨图', reason: '请勿上传与店铺后厨备餐环境无关的图片' }],
+        otherpic: [{ riskName: '其他-图片不合格', reason: '请上传与门店相关的其他环境照片' }],
         industrylicensepic: [{ riskName: '行业资质-非证件照片', reason: '上传有误，请上传正确的行业资质图片' }]
       },
       checkedRisks: {
@@ -338,6 +330,8 @@ export default {
         mainlicensepic: [],
         doorpic: [],
         indoorpic: [],
+        kitchenpic: [],
+        otherpic: [],
         industrylicensepic: []
       },
       customReason: {},
@@ -413,6 +407,12 @@ export default {
         }
         return val !== null && val !== undefined && val !== '';
       });
+    },
+    beforePhotoGroups() {
+      return this.buildPhotoGroups('beforeData');
+    },
+    afterPhotoGroups() {
+      return this.buildPhotoGroups('afterData');
     }
   },
   mounted() {
@@ -425,6 +425,21 @@ export default {
     }
   },
   methods: {
+    buildPhotoGroups(scope) {
+      const categories = [
+        { key: 'door', label: '门面', field: 'doorPhoto' },
+        { key: 'hall', label: '大堂', field: 'envPhoto' },
+        { key: 'kitchen', label: '后厨', field: 'kitchenPhoto' },
+        { key: 'other', label: '其他', field: 'otherPhoto' },
+      ];
+      return categories.map((cat) => {
+        const raw = this.getVal(this.auditData, `${scope}.store.${cat.field}`);
+        const photos = (Array.isArray(raw) ? raw : String(raw || '').split(','))
+          .map((t) => String(t || '').trim())
+          .filter(Boolean);
+        return { key: cat.key, label: cat.label, photos };
+      });
+    },
     getVal(obj, path) {
       if (!obj || !path) return '';
       const keys = path.split('.');
@@ -575,8 +590,10 @@ export default {
       const fieldMap = {
         address: '详细地址',
         mainlicensepic: '营业执照',
-        doorpic: '门脸照',
-        indoorpic: '内景照',
+        doorpic: '门面',
+        indoorpic: '大堂',
+        kitchenpic: '后厨',
+        otherpic: '其他',
         industrylicensepic: '食品经营许可证'
       };
       return fieldMap[fieldKey] || fieldKey;
@@ -984,6 +1001,17 @@ export default {
   font-weight: 600;
   color: #303133;
   font-size: 14px;
+}
+
+.photo-thumb-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.photo-thumb-list .photo-img {
+  width: 120px;
+  height: 90px;
 }
 
 .photo-img {

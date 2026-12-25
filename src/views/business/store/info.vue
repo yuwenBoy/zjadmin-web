@@ -67,21 +67,21 @@
           </div>
           <div class="storeWapper">
             <div class="storeWapper-Item">
-              <div class="text">门店照片</div>
+              <div class="text">商家相册</div>
               <div class="describe">
-                <div v-if="storePhotos && storePhotos.length > 0" class="photo-preview">
+                <div v-if="allStorePhotos.length > 0" class="photo-preview">
                   <el-image
-                    v-for="(photo, index) in storePhotos"
+                    v-for="(photo, index) in allStorePhotos"
                     :key="index"
                     :src="photo"
                     style="width: 60px; height: 60px; margin-right: 8px; border-radius: 4px"
-                    :preview-src-list="storePhotos"
+                    :preview-src-list="allStorePhotos"
                   ></el-image>
                 </div>
                 <span v-else>未上传</span>
               </div>
             </div>
-            <div class="operation" @click="uploadPhotos">上传</div>
+            <div class="operation" @click="openAlbumDialog">管理</div>
           </div>
           <div class="storeWapper">
             <div class="storeWapper-Item">
@@ -388,16 +388,26 @@
     </el-tabs>
   </div>
 
-  <!-- 照片上传弹窗 -->
-  <el-dialog title="上传门店照片" :visible.sync="showPhotoUpload" width="600px">
-    <el-form>
-      <el-form-item label="门店照片">
-        <pic-upload v-model="uploadPhotosData" :css="{ width: '100%', height: '200px' }" multiple />
-      </el-form-item>
-    </el-form>
+  <!-- 商家相册弹窗：门面 / 大堂 / 后厨 / 其他 -->
+  <el-dialog title="商家相册" :visible.sync="showAlbumDialog" width="760px">
+    <div
+      class="album-category"
+      v-for="cat in albumCategories"
+      :key="cat.key"
+    >
+      <div class="album-category-head">
+        <span class="album-category-title">{{ cat.label }}</span>
+        <span class="album-category-tip">{{ cat.tip }}</span>
+      </div>
+      <pic-upload
+        v-model="albumForm[cat.key]"
+        :max-upload-count="4"
+        :css="{ width: '110px', height: '110px' }"
+      />
+    </div>
     <div slot="footer">
-      <el-button @click="showPhotoUpload = false">取消</el-button>
-      <el-button type="primary" :loading="uploadingPhotos" @click="submitPhotos">确认上传</el-button>
+      <el-button @click="showAlbumDialog = false">取消</el-button>
+      <el-button type="primary" :loading="uploadingPhotos" @click="submitAlbum">保存</el-button>
     </div>
   </el-dialog>
 
@@ -423,6 +433,7 @@
   </div>
 </template>
 <script>
+import picUpload from "@/components/file";
 import {
   updateShopServingTime,
   queryShopServingTime,
@@ -435,6 +446,7 @@ import {
   getStoreRegulateRecords,
 } from "@/api/business/store";
 export default {
+  components: { picUpload },
   data() {
     return {
       activeName: "first",
@@ -474,10 +486,26 @@ export default {
       editIntro: "",
       storeIntro: "",
       savingIntro: false,
-      // 门店照片
-      storePhotos: [],
-      showPhotoUpload: false,
-      uploadPhotosData: "",
+      // 商家相册（门面/大堂/后厨/其他）
+      album: {
+        door: [],
+        hall: [],
+        kitchen: [],
+        other: [],
+      },
+      albumCategories: [
+        { key: "door", label: "门面", tip: "建议上传4张，展示招牌及周边环境" },
+        { key: "hall", label: "大堂", tip: "建议上传4张，展示收银以及就餐环境" },
+        { key: "kitchen", label: "后厨", tip: "建议上传4张，展示后厨备餐环境" },
+        { key: "other", label: "其他", tip: "建议上传4张，展示其他门店环境" },
+      ],
+      showAlbumDialog: false,
+      albumForm: {
+        door: "",
+        hall: "",
+        kitchen: "",
+        other: "",
+      },
       uploadingPhotos: false,
       // 资质信息
       licenseInfo: null,
@@ -533,6 +561,15 @@ export default {
     },
   },
   computed: {
+    allStorePhotos() {
+      const album = this.album || {};
+      return [].concat(
+        album.door || [],
+        album.hall || [],
+        album.kitchen || [],
+        album.other || []
+      );
+    },
     // 将相同营业时间的连续星期合并为「周一至周五 09:00-22:00」形式
     businessTimeSummaryLines() {
       const dayLabels = {
@@ -611,15 +648,44 @@ export default {
             const store = result.store || result;
             this.storeNotice = store.notice || "";
             this.storeIntro = store.remark || store.intro || "";
-            this.storePhotos = Array.isArray(result.photos)
-              ? result.photos
-              : (store.envPhoto || "")
-                  .split(",")
-                  .map((t) => t.trim())
-                  .filter(Boolean);
-            if (store.contactInfo !== undefined) {
-              this.$set(this.requestStore, "contactInfo", store.contactInfo);
+            const toPhotoList = (val) => {
+              const list = Array.isArray(val)
+                ? val
+                : String(val || "").split(",");
+              return list.map((t) => String(t || "").trim()).filter(Boolean);
+            };
+            if (result.album) {
+              this.album = {
+                door: toPhotoList(result.album.door),
+                hall: toPhotoList(result.album.hall),
+                kitchen: toPhotoList(result.album.kitchen),
+                other: toPhotoList(result.album.other),
+              };
+            } else {
+              this.album = {
+                door: toPhotoList(store.doorPhoto),
+                hall: toPhotoList(store.envPhoto),
+                kitchen: toPhotoList(store.kitchenPhoto),
+                other: toPhotoList(store.otherPhoto),
+              };
             }
+            // 用接口最新数据同步页面展示字段，避免依赖登录时缓存的 storeList 导致头像等显示旧值
+            const syncFields = [
+              "storeName",
+              "avatarImg",
+              "contactInfo",
+              "detail_address",
+              "address",
+              "name",
+              "qrCode",
+              "status",
+              "online",
+            ];
+            syncFields.forEach((key) => {
+              if (store[key] !== undefined) {
+                this.$set(this.requestStore, key, store[key]);
+              }
+            });
             this.applyCertResult(result);
           }
         } catch (e) {
@@ -836,50 +902,68 @@ export default {
       this.isEditingIntro = false;
       this.editIntro = this.storeIntro || "";
     },
-    // 照片上传
-    uploadPhotos() {
-      this.uploadPhotosData = "";
-      this.showPhotoUpload = true;
+    // 商家相册管理
+    openAlbumDialog() {
+      const toStr = (list) => (Array.isArray(list) ? list.join(",") : list || "");
+      this.albumForm = {
+        door: toStr(this.album.door),
+        hall: toStr(this.album.hall),
+        kitchen: toStr(this.album.kitchen),
+        other: toStr(this.album.other),
+      };
+      this.showAlbumDialog = true;
     },
-    async submitPhotos() {
+    async submitAlbum() {
       if (this.uploadingPhotos) return;
-      const photos = (
-        Array.isArray(this.uploadPhotosData)
-          ? this.uploadPhotosData
-          : String(this.uploadPhotosData || "").split(",")
-      )
-        .map((t) => (t || "").trim())
-        .filter(Boolean);
-      if (!photos.length) {
-        this.$msg.alert("请选择照片", "warning");
-        return;
-      }
       if (!this.requestStore || !this.requestStore.id) {
         this.$msg.alert("未获取到门店信息，请刷新重试", "warning");
         return;
       }
       this.uploadingPhotos = true;
       try {
-        const res = await uploadStorePhotos({
-          storeId: this.requestStore.id,
-          photos,
-        });
-        if (res && (res.success || res.code === 0)) {
-          this.$msg.success("上传成功");
-          const merged = [...this.storePhotos];
-          photos.forEach((url) => {
-            if (!merged.includes(url)) merged.push(url);
+        const toList = (val) =>
+          (Array.isArray(val) ? val : String(val || "").split(","))
+            .map((t) => String(t || "").trim())
+            .filter(Boolean);
+        const keys = ["door", "hall", "kitchen", "other"];
+        let latestAlbum = null;
+        for (const key of keys) {
+          const photos = toList(this.albumForm[key]);
+          const res = await uploadStorePhotos({
+            storeId: this.requestStore.id,
+            category: key,
+            photos,
           });
-          this.storePhotos = merged;
-          this.showPhotoUpload = false;
-          this.uploadPhotosData = "";
+          if (!res || !(res.success || res.code === 0)) {
+            throw new Error((res && res.message) || "照片保存失败");
+          }
+          if (res.result && res.result.album) {
+            latestAlbum = res.result.album;
+          }
+        }
+        if (latestAlbum) {
+          this.album = {
+            door: toList(latestAlbum.door),
+            hall: toList(latestAlbum.hall),
+            kitchen: toList(latestAlbum.kitchen),
+            other: toList(latestAlbum.other),
+          };
         } else {
-          this.$msg.error((res && res.message) || "照片上传失败");
+          this.album = {
+            door: toList(this.albumForm.door),
+            hall: toList(this.albumForm.hall),
+            kitchen: toList(this.albumForm.kitchen),
+            other: toList(this.albumForm.other),
+          };
         }
+        this.$msg.success("保存成功");
+        this.showAlbumDialog = false;
       } catch (e) {
-        if (!e || !e.response || !e.response.data || !e.response.data.message) {
-          this.$msg.error("照片上传失败，请稍后重试");
-        }
+        const message =
+          (e && e.response && e.response.data && e.response.data.message) ||
+          (e && e.message) ||
+          "照片保存失败，请稍后重试";
+        this.$msg.error(message);
       } finally {
         this.uploadingPhotos = false;
       }
@@ -1324,6 +1408,28 @@ export default {
     text-align: center;
     color: #909399;
     padding: 40px;
+  }
+}
+.album-category {
+  padding: 14px 0;
+  border-bottom: 1px solid #f0f0f0;
+  &:last-of-type {
+    border-bottom: none;
+  }
+  &-head {
+    display: flex;
+    align-items: baseline;
+    margin-bottom: 10px;
+  }
+  &-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #303133;
+    margin-right: 10px;
+  }
+  &-tip {
+    font-size: 12px;
+    color: #909399;
   }
 }
 </style>

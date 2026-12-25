@@ -63,7 +63,7 @@
         <!-- 营业时间展示 -->
         <div class="now-store-status">
           <div class="hours-info">
-            <div class="hours-title">{{ businessTimeLines.length ? '营业时间' : '今日不营业' }}</div>
+            <div class="hours-title">{{ businessTimeLines.length ? '营业时间' : (showMainStatus.statusRemark === '营业中' ? '暂未设置营业时间' : '今日不营业') }}</div>
             <div v-if="businessTimeLines.length" class="hours-lines">
               <div v-for="(line, index) in businessTimeLines" :key="index" class="hours-line">{{ line }}</div>
             </div>

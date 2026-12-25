@@ -47,28 +47,58 @@
           <div class="right">
             <el-form-item prop="doorPhoto">
               <template slot="label">
-                <span>门脸照</span>
+                <span>门面</span>
                 <span class="label-tip"
-                  >建议拍摄营业中的商户门面，包含完整牌匾名</span
+                  >建议上传4张，展示招牌及周边环境</span
                 >
                 <a href="#" class="label-link">查看示例图</a>
               </template>
               <pic-upload
                 v-model="form.doorPhoto"
-                :css="{ width: '460px', height: '312px' }"
+                :max-upload-count="4"
+                :css="{ width: '108px', height: '108px' }"
               />
             </el-form-item>
             <el-form-item prop="envPhoto">
               <template slot="label">
-                <span>环境图</span>
+                <span>大堂</span>
                 <span class="label-tip"
-                  >需真实反映食堂区域（餐桌、餐椅等）</span
+                  >建议上传4张，展示收银以及就餐环境</span
                 >
                 <a href="#" class="label-link">查看示例图</a>
               </template>
               <pic-upload
                 v-model="form.envPhoto"
-                :css="{ width: '460px', height: '312px' }"
+                :max-upload-count="4"
+                :css="{ width: '108px', height: '108px' }"
+              />
+            </el-form-item>
+            <el-form-item prop="kitchenPhoto">
+              <template slot="label">
+                <span>后厨</span>
+                <span class="label-tip"
+                  >建议上传4张，展示后厨备餐环境</span
+                >
+                <a href="#" class="label-link">查看示例图</a>
+              </template>
+              <pic-upload
+                v-model="form.kitchenPhoto"
+                :max-upload-count="4"
+                :css="{ width: '108px', height: '108px' }"
+              />
+            </el-form-item>
+            <el-form-item prop="otherPhoto">
+              <template slot="label">
+                <span>其他</span>
+                <span class="label-tip"
+                  >建议上传4张，展示其他门店环境</span
+                >
+                <a href="#" class="label-link">查看示例图</a>
+              </template>
+              <pic-upload
+                v-model="form.otherPhoto"
+                :max-upload-count="4"
+                :css="{ width: '108px', height: '108px' }"
               />
             </el-form-item>
           </div>
@@ -363,8 +393,10 @@ export default {
       headerTitleSub: null, // 获取状态栏标题
       form: {
         storeName: "",
-        doorPhoto: "", // 门脸照
-        envPhoto: "", // 环境照
+        doorPhoto: "", // 门面照片（最多4张，逗号分隔）
+        envPhoto: "", // 大堂照片（最多4张，逗号分隔）
+        kitchenPhoto: "", // 后厨照片
+        otherPhoto: "", // 其他照片
         licenseInfo: {
           license_type: 1,
           license_pic: "", // 营业执照图片
@@ -431,10 +463,10 @@ export default {
           { required: true, message: "请输入门店名称", trigger: "blur" },
         ],
         envPhoto: [
-          { required: true, message: "店内环境图片不能为空", trigger: "blur" },
+          { required: true, message: "大堂照片不能为空", trigger: "change" },
         ],
         doorPhoto: [
-          { required: true, message: "门脸图不能为空", trigger: "blur" },
+          { required: true, message: "门面照片不能为空", trigger: "change" },
         ],
         licenseInfo: {
           license_type: [
@@ -528,8 +560,10 @@ export default {
         let data = res.result.afterData;
         this.form = data;
         this.form.storeName = data.store.storeName;
-        this.form.doorPhoto = data.store.doorPhoto;
-        this.form.envPhoto = data.store.envPhoto;
+        this.form.doorPhoto = data.store.doorPhoto || "";
+        this.form.envPhoto = data.store.envPhoto || "";
+        this.form.kitchenPhoto = data.store.kitchenPhoto || "";
+        this.form.otherPhoto = data.store.otherPhoto || "";
         this.form.district_code = data.store.district_code;
         this.form.detail_address = data.store.detail_address;
         this.form.latitude = data.store.latitude;
@@ -642,6 +676,8 @@ export default {
             storeName: this.form.storeName,
             doorPhoto: this.form.doorPhoto,
             envPhoto: this.form.envPhoto,
+            kitchenPhoto: this.form.kitchenPhoto,
+            otherPhoto: this.form.otherPhoto,
             districtCode: districtCode,
             detailAddress: this.form.detail_address,
             latitude: this.form.latitude,

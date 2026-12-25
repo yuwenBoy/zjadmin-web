@@ -109,6 +109,8 @@
     districtCode:"",
     doorPhoto:"",
     envPhoto:"",
+    kitchenPhoto:"",
+    otherPhoto:"",
     contactPhone:"",
     avatarUrl:"",
     latitude:'',
