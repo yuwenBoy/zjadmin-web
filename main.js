@@ -57,6 +57,7 @@ function createWindow(url = null, options = {}) {
     frame: false,
     titleBarStyle: 'hidden',
     backgroundColor: '#F5F5F5',
+    show: false,
     ...winOptions,
     webPreferences: {
       nodeIntegration: false,
@@ -66,17 +67,45 @@ function createWindow(url = null, options = {}) {
     }
   })
 
-  if (maximized) {
-    win.maximize()
+  // 等首帧渲染完成后再最大化并显示，避免加载前 maximize 导致首屏空白
+  let shown = false
+  const showWindow = () => {
+    if (shown || win.isDestroyed()) return
+    shown = true
+    if (maximized) {
+      win.maximize()
+    }
+    win.show()
+  }
+  win.once('ready-to-show', showWindow)
+  // 兜底：ready-to-show 未触发时加载完成仍显示窗口
+  win.webContents.once('did-finish-load', showWindow)
+  setTimeout(() => {
+    if (!shown) showWindow()
+  }, 3000)
+
+  const targetUrl = isDev ? url || 'http://127.0.0.1:3500' : url
+
+  if (targetUrl) {
+    const load = () => {
+      if (win.isDestroyed()) return
+      win.loadURL(targetUrl).catch(() => {})
+    }
+    // 开发模式下 dev server 可能尚未就绪，加载失败时自动重试，避免停留在空白页
+    win.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      // -3 为主动中断（重定向/刷新），忽略
+      if (errorCode === -3 || !isMainFrame) return
+      if (targetUrl.indexOf('http') === 0 && !win.isDestroyed()) {
+        setTimeout(load, 800)
+      }
+    })
+    load()
+  } else {
+    win.loadFile(path.join(staticPath, 'index.html'))
   }
 
-  if (isDev) {
-    win.loadURL(url || 'http://localhost:3500')
-    if (openDevTools) {
-      win.webContents.openDevTools({ mode: 'detach' })
-    }
-  } else {
-    win.loadURL(url || `file://${path.join(staticPath, 'index.html')}`)
+  if (isDev && openDevTools) {
+    win.webContents.openDevTools({ mode: 'detach' })
   }
 
   win.on('close', (event) => {
